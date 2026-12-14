@@ -1,5 +1,6 @@
 #include "executor.h"
 #include "failure_detector.h"
+#include <cstdlib>
 #include <unistd.h>
 #include <sys/wait.h>
 #include <vector>
@@ -26,6 +27,11 @@ LaunchResult Executor::launch(std::shared_ptr<Job> job, std::shared_ptr<Node> no
     }
     argv.push_back(nullptr);
 
+    // Prepare environment strings before fork() for moldable resource awareness
+    std::string env_job_id = std::to_string(job->get_id());
+    std::string env_cpus = std::to_string(job->get_allocated_cpus());
+    std::string env_gpus = std::to_string(job->get_allocated_gpus());
+
     pid_t pid = fork();
 
     if (pid < 0) {
@@ -41,6 +47,12 @@ LaunchResult Executor::launch(std::shared_ptr<Job> job, std::shared_ptr<Node> no
     }
 
     if (pid == 0) {
+        // Export molded allocation metadata to child workload
+        setenv("AEGIS_JOB_ID", env_job_id.c_str(), 1);
+        setenv("AEGIS_ALLOCATED_CPUS", env_cpus.c_str(), 1);
+        setenv("AEGIS_ALLOCATED_GPUS", env_gpus.c_str(), 1);
+        setenv("OMP_NUM_THREADS", env_cpus.c_str(), 1);
+
         // Child process: execute the workload
         execvp(argv[0], const_cast<char* const*>(argv.data()));
         // Distinguish ENOENT (not found) vs EACCES (permission denied)

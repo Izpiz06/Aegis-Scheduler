@@ -58,13 +58,19 @@ int64_t WorkloadProfiler::recommend_time_limit_ms(const Job& job) const {
 }
 
 bool WorkloadProfiler::apply_proactive_sizing(Job& job) const {
+    bool updated = false;
+    auto it = stats_by_exec_.find(job.get_executable());
+    if (it != stats_by_exec_.end() && it->second.ema_runtime_ms > 0.0 && job.get_expected_time_ms() == 0) {
+        job.set_expected_time_ms(static_cast<int64_t>(it->second.ema_runtime_ms));
+        updated = true;
+    }
     int64_t current = job.get_time_limit_ms();
     int64_t recommended = recommend_time_limit_ms(job);
     if (recommended > current) {
         job.set_time_limit_ms(recommended);
-        return true;
+        updated = true;
     }
-    return false;
+    return updated;
 }
 
 const WorkloadStats* WorkloadProfiler::get_stats(const std::string& executable) const {

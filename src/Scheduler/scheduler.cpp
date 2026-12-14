@@ -1,4 +1,5 @@
 #include "scheduler.h"
+#include <algorithm>
 #include <limits>
 
 Scheduler::Scheduler(SchedulingPolicy policy)
@@ -72,20 +73,32 @@ std::vector<Allocation> Scheduler::schedule_cycle(JobQueue& queue, int64_t head_
         }
 
         // EASY Backfill guard: if the head-of-line job is blocked, only backfill
-        // smaller jobs with a bounded time_limit_ms that fits within the slack window.
+        // smaller jobs whose expected runtime fits within the slack window.
         if (head_blocked && head_of_line_slack_ms >= 0) {
-            int64_t limit = job->get_time_limit_ms();
-            if (limit <= 0 || limit > head_of_line_slack_ms) {
+            int64_t expected_ms = job->get_effective_expected_time_ms();
+            if (expected_ms <= 0 || expected_ms > head_of_line_slack_ms) {
                 continue;
             }
         }
 
         auto chosen_node = select_node(*job);
-        if (chosen_node && chosen_node->allocate(*job)) {
-            job->mark_running();
-            allocations.push_back(Allocation{job, chosen_node, job->get_dispatch_epoch() + 1});
-            scheduled_job_ids.push_back(job->get_id());
-        } else if (scheduled_job_ids.empty()) {
+        if (chosen_node) {
+            const Resource& avail = chosen_node->get_resource();
+            int alloc_cpus = std::clamp(
+                avail.get_available_cpus(), job->get_requested_cpus(), job->get_max_cpus());
+            int alloc_gpus = std::clamp(
+                avail.get_available_gpus(), job->get_requested_gpus(), job->get_max_gpus());
+            job->record_allocation(alloc_cpus, alloc_gpus);
+
+            if (chosen_node->allocate(*job)) {
+                job->mark_running();
+                allocations.push_back(Allocation{
+                    job, chosen_node, job->get_dispatch_epoch() + 1, alloc_cpus, alloc_gpus});
+                scheduled_job_ids.push_back(job->get_id());
+                continue;
+            }
+        }
+        if (scheduled_job_ids.empty()) {
             // Highest-priority IDLE job could not be placed
             head_blocked = true;
         }

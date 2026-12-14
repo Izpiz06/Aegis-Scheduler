@@ -192,9 +192,9 @@ int64_t JobMonitor::estimate_min_remaining_ms() const {
     int64_t min_rem = -1;
     for (const auto& tracked : tracked_jobs_) {
         if (!tracked.job) continue;
-        int64_t limit = tracked.job->get_time_limit_ms();
-        if (limit > 0) {
-            int64_t rem = std::max<int64_t>(0, limit - tracked.job->get_elapsed_time_ms());
+        int64_t expected = tracked.job->get_effective_expected_time_ms();
+        if (expected > 0) {
+            int64_t rem = std::max<int64_t>(0, expected - tracked.job->get_elapsed_time_ms());
             if (min_rem < 0 || rem < min_rem) {
                 min_rem = rem;
             }

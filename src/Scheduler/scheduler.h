@@ -28,6 +28,8 @@ struct Allocation {
     std::shared_ptr<Job> job;
     std::shared_ptr<Node> node;
     uint64_t epoch = 0;
+    int allocated_cpus = 0;
+    int allocated_gpus = 0;
 };
 
 /**
