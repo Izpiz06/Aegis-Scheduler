@@ -7,9 +7,9 @@
   <img src="https://img.shields.io/badge/Runtime-HPX%202.0.0-6366F1?style=flat-square" alt="HPX 2.0.0" />
   <img src="https://img.shields.io/badge/Topology-hwloc-0EA5E9?style=flat-square" alt="hwloc" />
   <img src="https://img.shields.io/badge/TUI-ncursesw-10B981?style=flat-square" alt="ncursesw" />
-  <img src="https://img.shields.io/badge/Tests-CTest%209%2F9-22C55E?style=flat-square" alt="CTest 9/9" />
+  <img src="https://img.shields.io/badge/Tests-CTest%2011%2F11-22C55E?style=flat-square" alt="CTest 11/11" />
   <a href="https://izpiz06.github.io/Aegis-Scheduler/index.html"><img src="https://img.shields.io/badge/Docs-Doxygen%20Pages-0EA5E9?style=flat-square" alt="Doxygen Docs" /></a>
-  <img src="https://img.shields.io/badge/License-MIT-slate?style=flat-square" alt="License" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue?style=flat-square" alt="Apache 2.0 License" /></a>
 </p>
 
 ---
