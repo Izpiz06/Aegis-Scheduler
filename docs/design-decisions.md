@@ -231,3 +231,15 @@ Added a monotonically increasing `dispatch_epoch_` counter on `Job` propagated t
 **Reason**
 
 Adopted from `RohanOnKeys/LangX` supervision-fencing patterns to guarantee that late or frozen worker completions can never corrupt retried jobs or double-release compute resources.
+
+---
+
+## Decision 020 — Dual Time Limits and Moldable Resource Allocations
+
+**Decision**
+
+Separated `Job` wall-clock limits into `expected_time_ms` (soft estimate for EASY backfilling and `WorkloadProfiler` EMA sizing) and `time_limit_ms` (hard `SIGKILL` limit enforced by `JobMonitor`), and added moldable `[min, max]` CPU/GPU bounds on `Job` resolved at dispatch time by `Scheduler` and exported via `AEGIS_ALLOCATED_CPUS`, `AEGIS_ALLOCATED_GPUS`, and `OMP_NUM_THREADS`.
+
+**Reason**
+
+Separating soft expected runtime from hard kill limits resolves the HPC backfilling vs. premature-timeout dilemma, while moldable allocations improve cluster utilization without sacrificing rigid-job compatibility.

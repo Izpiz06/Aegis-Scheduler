@@ -36,5 +36,8 @@ Among eligible nodes, `Scheduler` selects a target using the configured `Schedul
 * `BEST_FIT`: Bin-packing — selects the eligible node with the fewest remaining free resources after placement, preserving large contiguous nodes for heavy workloads.
 * `LEAST_LOADED`: Spread — selects the eligible node with the most remaining free resources to balance cluster load.
 
-### EASY-Style Backfilling
-When `head_of_line_slack_ms >= 0` and the highest-priority `IDLE` job cannot fit on any node, the scheduler does not stall the entire queue. Subsequent jobs with a bounded `time_limit_ms` (`0 < time_limit_ms <= head_of_line_slack_ms`) can be backfilled onto available fragments without delaying the head-of-line job.
+### EASY-Style Backfilling & Dual Time Limits
+When `head_of_line_slack_ms >= 0` and the highest-priority `IDLE` job cannot fit on any node, the scheduler does not stall the entire queue. Subsequent jobs whose expected runtime (`get_effective_expected_time_ms()`) fits within the slack window (`0 < expected_ms <= head_of_line_slack_ms`) can be backfilled onto available fragments, while `JobMonitor` continues to enforce the separate hard `time_limit_ms` for `TIMEOUT` protection.
+
+### Moldable Resource Allocation
+Jobs may declare moldable bounds (`set_moldable_cpus(min, max)` and `set_moldable_gpus(min, max)`). `Node::can_fit()` checks the minimum required capacity, while `Scheduler` molds the granted allocation up to the maximum available node capacity and exports `AEGIS_ALLOCATED_CPUS`, `AEGIS_ALLOCATED_GPUS`, and `OMP_NUM_THREADS` to the launched process.

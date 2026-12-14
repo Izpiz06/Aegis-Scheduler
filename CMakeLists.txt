@@ -140,7 +140,8 @@ set(AEGIS_TEST_TARGETS
         test_hwloc_topology
         test_persistence
         test_fault_injection
-        test_cli)
+        test_cli
+        test_moldable_dual_limits)
 
 foreach(TEST_NAME ${AEGIS_TEST_TARGETS})
     add_executable(${TEST_NAME} tests/${TEST_NAME}.cpp)

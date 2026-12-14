@@ -101,9 +101,9 @@ bool Node::allocate(const Job& job) {
         return false;
     }
     return resource_.allocate(
-        job.get_requested_cpus(),
+        job.get_allocated_cpus(),
         job.get_requested_memory(),
-        job.get_requested_gpus()
+        job.get_allocated_gpus()
     );
 }
 
@@ -116,9 +116,9 @@ bool Node::allocate(int cpus, int memory, int gpus) {
 
 bool Node::release(const Job& job) {
     return release(
-        job.get_requested_cpus(),
+        job.get_allocated_cpus(),
         job.get_requested_memory(),
-        job.get_requested_gpus()
+        job.get_allocated_gpus()
     );
 }
 

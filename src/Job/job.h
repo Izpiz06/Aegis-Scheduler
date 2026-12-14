@@ -9,15 +9,10 @@
 
 /**
  * @brief Represents a compute job and its lifecycle/execution state.
- * 
- * In addition to workload specification and resource requests,
- * Job tracks runtime accounting metadata and placement requirements
- * (similar to Slurm job records and HTCondor Job ClassAd attributes):
- * - CPU, memory, and GPU requirements
- * - Partition and node feature constraints
- * - Assigned process ID (PID) and compute node ID
- * - Start and completion timestamps
- * - Process exit code, failure diagnostics, and retry accounting
+ *
+ * Models workload specification, moldable resource bounds ([min, max]),
+ * dual time limits (expected runtime vs hard kill limit), placement
+ * constraints, and runtime/recovery accounting.
  */
 class Job
 {
@@ -29,8 +24,15 @@ private:
     std::vector<std::string> arguments_;
 
     int requested_cpus_;
+    int max_cpus_;
+    int allocated_cpus_;
+
     int requested_memory_;
+
     int requested_gpus_;
+    int max_gpus_;
+    int allocated_gpus_;
+
     int priority_;
 
     // Placement constraints (HTCondor Requirements / Slurm constraints)
@@ -46,7 +48,10 @@ private:
     std::chrono::system_clock::time_point start_time_;
     std::chrono::system_clock::time_point end_time_;
     int exit_code_;
-    int64_t time_limit_ms_; // 0 = unlimited
+
+    // Dual time limits (0 = unspecified / unlimited)
+    int64_t time_limit_ms_;    // Hard wall-clock kill limit
+    int64_t expected_time_ms_; // Soft expected runtime for backfilling
 
     // Retry & recovery metadata
     int retry_count_;
@@ -76,12 +81,28 @@ public:
     const std::vector<std::string>& get_arguments() const;
 
     int get_requested_cpus() const;
+    int get_max_cpus() const;
+    int get_allocated_cpus() const;
+    void set_moldable_cpus(int min_cpus, int max_cpus);
+
     int get_requested_memory() const;
+
     int get_requested_gpus() const;
+    int get_max_gpus() const;
+    int get_allocated_gpus() const;
+    void set_moldable_gpus(int min_gpus, int max_gpus);
+
+    bool is_moldable() const;
+    void record_allocation(int cpus, int gpus);
+
     int get_priority() const;
     void boost_priority(int delta);
+
     int64_t get_time_limit_ms() const;
     void set_time_limit_ms(int64_t time_limit_ms);
+    int64_t get_expected_time_ms() const;
+    void set_expected_time_ms(int64_t expected_time_ms);
+    int64_t get_effective_expected_time_ms() const;
 
     // Placement constraint getters/setters
     const std::string& get_required_partition() const;
@@ -111,7 +132,7 @@ public:
     void record_failure(const FailureInfo& failure);
     void record_hold(const FailureInfo& failure);
 
-    // Recovery hook: resets runtime metadata, increments retry_count, transitions HELD -> IDLE
+    // Recovery hook: resets runtime metadata, increments retry_count, HELD -> IDLE
     bool prepare_retry();
 
     // Lifecycle state transitions
