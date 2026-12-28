@@ -20,6 +20,17 @@ void WorkloadProfiler::record_outcome(const Job& job) {
         stats.max_runtime_ms = std::max(stats.max_runtime_ms, runtime_ms);
     }
 
+    double joules = job.get_energy_joules();
+    if (joules > 0.0) {
+        stats.total_energy_joules += joules;
+        if (stats.ema_energy_joules <= 0.0) {
+            stats.ema_energy_joules = joules;
+        } else {
+            stats.ema_energy_joules =
+                ema_alpha_ * joules + (1.0 - ema_alpha_) * stats.ema_energy_joules;
+        }
+    }
+
     JobState state = job.get_state();
     if (state == JobState::COMPLETED) {
         stats.completions++;

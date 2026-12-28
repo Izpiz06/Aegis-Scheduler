@@ -18,6 +18,8 @@ struct WorkloadStats {
     int timeouts = 0;
     double ema_runtime_ms = 0.0;
     int64_t max_runtime_ms = 0;
+    double ema_energy_joules = 0.0;
+    double total_energy_joules = 0.0;
 
     double failure_rate() const {
         return total_runs > 0

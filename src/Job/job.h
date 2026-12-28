@@ -52,6 +52,7 @@ private:
     // Dual time limits (0 = unspecified / unlimited)
     int64_t time_limit_ms_;    // Hard wall-clock kill limit
     int64_t expected_time_ms_; // Soft expected runtime for backfilling
+    double energy_joules_;     // Modeled energy consumed in Joules
 
     // Retry & recovery metadata
     int retry_count_;
@@ -119,6 +120,8 @@ public:
     bool is_active_epoch(uint64_t epoch) const;
     int get_exit_code() const;
     int64_t get_elapsed_time_ms() const;
+    double get_energy_joules() const;
+    void record_energy_joules(double joules);
 
     // Retry & failure diagnostic getters
     int get_retry_count() const;

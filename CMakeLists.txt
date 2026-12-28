@@ -71,7 +71,10 @@ add_library(aegis_core STATIC
         src/Persistence/state_store.h
         src/Persistence/state_store.cpp
         src/Cluster/cluster_engine.h
-        src/Cluster/cluster_engine.cpp)
+        src/Cluster/cluster_engine.cpp
+        src/Adapter/scheduler_adapter.h
+        src/Adapter/local_cluster_adapter.h
+        src/Adapter/local_cluster_adapter.cpp)
 
 target_include_directories(aegis_core PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Job>
@@ -87,6 +90,7 @@ target_include_directories(aegis_core PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Topology>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Persistence>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Cluster>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Adapter>
         ${HWLOC_INCLUDE_DIRS})
 
 target_link_libraries(aegis_core PUBLIC ${HWLOC_LIBRARIES})
@@ -141,7 +145,8 @@ set(AEGIS_TEST_TARGETS
         test_persistence
         test_fault_injection
         test_cli
-        test_moldable_dual_limits)
+        test_moldable_dual_limits
+        test_energy_benchmarks)
 
 foreach(TEST_NAME ${AEGIS_TEST_TARGETS})
     add_executable(${TEST_NAME} tests/${TEST_NAME}.cpp)

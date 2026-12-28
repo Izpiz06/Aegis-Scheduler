@@ -13,6 +13,22 @@ void Scheduler::set_policy(SchedulingPolicy policy) {
     policy_ = policy;
 }
 
+double Scheduler::get_power_cap_watts() const {
+    return power_cap_watts_;
+}
+
+void Scheduler::set_power_cap_watts(double cap_watts) {
+    power_cap_watts_ = cap_watts > 0.0 ? cap_watts : 0.0;
+}
+
+double Scheduler::get_total_power_watts() const {
+    double total = 0.0;
+    for (const auto& node : nodes_) {
+        if (node) total += node->estimate_power_watts();
+    }
+    return total;
+}
+
 void Scheduler::add_node(std::shared_ptr<Node> node) {
     if (node) {
         nodes_.push_back(std::move(node));
@@ -25,17 +41,35 @@ const std::vector<std::shared_ptr<Node>>& Scheduler::get_nodes() const {
 
 std::shared_ptr<Node> Scheduler::select_node(const Job& job) const {
     std::shared_ptr<Node> best_node = nullptr;
-    double best_score = (policy_ == SchedulingPolicy::BEST_FIT)
+    double best_score = (policy_ == SchedulingPolicy::BEST_FIT ||
+                         policy_ == SchedulingPolicy::ENERGY_EFFICIENT)
                           ? std::numeric_limits<double>::max()
                           : -std::numeric_limits<double>::max();
+    double current_cluster_watts = (power_cap_watts_ > 0.0) ? get_total_power_watts() : 0.0;
 
     for (const auto& node : nodes_) {
         if (!node || !node->can_fit(job)) {
             continue;
         }
 
+        if (power_cap_watts_ > 0.0) {
+            double marginal = node->estimate_marginal_power_watts(job.get_requested_cpus());
+            if (current_cluster_watts + marginal > power_cap_watts_) {
+                continue;
+            }
+        }
+
         if (policy_ == SchedulingPolicy::FIRST_FIT) {
             return node;
+        }
+
+        if (policy_ == SchedulingPolicy::ENERGY_EFFICIENT) {
+            double score = node->estimate_marginal_power_watts(job.get_requested_cpus());
+            if (score < best_score) {
+                best_score = score;
+                best_node = node;
+            }
+            continue;
         }
 
         // Normalized remaining capacity score across CPU, Memory, and GPU

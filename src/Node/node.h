@@ -8,6 +8,33 @@
 #include <unordered_set>
 
 /**
+ * @brief Power efficiency classification for heterogeneous compute nodes.
+ */
+enum class PowerTier {
+    PERFORMANCE,
+    BALANCED,
+    ECO
+};
+
+inline std::string to_string(PowerTier tier) {
+    switch (tier) {
+        case PowerTier::PERFORMANCE: return "PERFORMANCE";
+        case PowerTier::BALANCED:    return "BALANCED";
+        case PowerTier::ECO:         return "ECO";
+    }
+    return "UNKNOWN";
+}
+
+/**
+ * @brief Node power consumption profile in Watts.
+ */
+struct PowerProfile {
+    double idle_watts = 45.0;
+    double peak_watts = 220.0;
+    PowerTier tier = PowerTier::BALANCED;
+};
+
+/**
  * @brief Represents a compute node capable of executing workloads.
  * 
  * Owns resource capacity (CPU, Memory, GPU), operational state,
@@ -24,6 +51,7 @@ private:
     Resource resource_;
     std::string partition_;
     std::unordered_set<std::string> features_;
+    PowerProfile power_profile_;
 
 public:
     Node(int id,
@@ -51,6 +79,12 @@ public:
     // Resource Accessors
     const Resource& get_resource() const;
     Resource& get_resource();
+
+    // Power Profile & Estimation
+    const PowerProfile& get_power_profile() const;
+    void set_power_profile(const PowerProfile& profile);
+    double estimate_power_watts(int extra_cpus = 0) const;
+    double estimate_marginal_power_watts(int cpus) const;
 
     // Capacity & Allocation Checks
     bool can_fit(const Job& job) const;

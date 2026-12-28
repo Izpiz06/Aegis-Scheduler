@@ -77,6 +77,9 @@ public:
     bool set_node_state(int node_id, NodeState state);
     void set_policy(SchedulingPolicy policy);
     SchedulingPolicy get_policy() const;
+    void set_power_cap_watts(double cap_watts);
+    double get_power_cap_watts() const;
+    double get_total_power_watts() const;
 
     // Single scheduling + launch + monitor + recovery cycle
     // If backfill_slack_ms < 0, dynamically estimates slack from active running jobs.

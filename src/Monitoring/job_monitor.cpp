@@ -59,6 +59,10 @@ std::vector<MonitoringEvent> JobMonitor::poll() {
             waitpid(job->get_pid(), &status, 0); // Reap zombie
 
             FailureInfo failure = FailureDetector::classify_process_exit(128 + SIGKILL, SIGKILL, true);
+            int64_t elapsed = job->get_elapsed_time_ms();
+            double joules = node->estimate_marginal_power_watts(job->get_allocated_cpus()) *
+                            (static_cast<double>(elapsed) / 1000.0);
+            job->record_energy_joules(joules);
             job->record_hold(failure); // Timeouts put job on HOLD for diagnosis
             node->release(*job);
 
@@ -68,9 +72,11 @@ std::vector<MonitoringEvent> JobMonitor::poll() {
                 node->get_name(),
                 MonitoringEventType::TIMEOUT,
                 128 + SIGKILL,
-                job->get_elapsed_time_ms(),
+                elapsed,
                 failure,
-                failure.reason
+                failure.reason,
+                tracked.epoch,
+                joules
             });
             continue;
         }
@@ -125,6 +131,11 @@ std::vector<MonitoringEvent> JobMonitor::poll() {
                 message = failure.reason;
             }
 
+            int64_t elapsed = job->get_elapsed_time_ms();
+            double joules = node->estimate_marginal_power_watts(job->get_allocated_cpus()) *
+                            (static_cast<double>(elapsed) / 1000.0);
+            job->record_energy_joules(joules);
+
             // Invariant: Reclaim allocated compute node resources immediately
             node->release(*job);
 
@@ -134,9 +145,11 @@ std::vector<MonitoringEvent> JobMonitor::poll() {
                 node->get_name(),
                 event_type,
                 exit_code,
-                job->get_elapsed_time_ms(),
+                elapsed,
                 failure,
-                std::move(message)
+                std::move(message),
+                tracked.epoch,
+                joules
             });
         } else {
             // waitpid returned -1 (e.g. ECHILD: process already reaped or invalid)
