@@ -13,9 +13,10 @@ def main() -> int:
     args = parser.parse_args()
 
     files = sorted(
-        glob.glob("src/**/*.[ch]*", recursive=True)
+        glob.glob("include/**/*.h", recursive=True)
+        + glob.glob("src/**/*.cpp", recursive=True)
+        + glob.glob("apps/**/*.cpp", recursive=True)
         + glob.glob("tests/*.cpp")
-        + ["main.cpp"]
     )
 
     violations = []

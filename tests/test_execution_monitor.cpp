@@ -1,6 +1,6 @@
-#include "executor.h"
-#include "job_monitor.h"
-#include "scheduler.h"
+#include "aegis/runtime/executor.h"
+#include "aegis/runtime/job_monitor.h"
+#include "aegis/scheduling/scheduler.h"
 #include "test_common.h"
 #include <chrono>
 #include <iostream>

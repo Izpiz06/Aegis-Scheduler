@@ -73,25 +73,17 @@ Aegis-Scheduler/
 ├── CMakeLists.txt
 ├── assets/
 │   └── banner.png
-├── main.cpp                    # Entry point (cli, tui, exec, topo, nodes, demo)
-├── src/
-│   ├── Job/                    # Job model, JobState lifecycle & transition invariants
-│   ├── Resource/               # Consumable CPU, Memory, and GPU accounting
-│   ├── Node/                   # Compute node identity, state, partitions & feature tags
-│   ├── Queue/                  # Priority-ordered JobQueue with aging
-│   ├── Scheduler/              # Requirements/Rank matchmaking & EASY backfilling
-│   ├── Execution/              # Non-blocking POSIX process launcher
-│   ├── Monitoring/             # Non-blocking waitpid(WNOHANG) monitor & telemetry events
-│   ├── Failure/                # Exit-code/signal/timeout classification & HELD policy
-│   ├── Recovery/               # Automated diagnosis, time-limit bump & retry manager
-│   ├── Profiler/               # Online EMA runtime profiler & proactive sizing
-│   ├── Topology/               # Real host hardware discovery via libhwloc
-│   ├── Persistence/            # StateStore for Job & WorkloadProfiler persistence
-│   ├── Cluster/                # Unified thread-safe ClusterEngine control plane
-│   ├── Adapter/                # SchedulerAdapter interface & bounded LocalClusterAdapter
-│   ├── CLI/                    # Manual & interactive operator shell
-│   └── TUI/                    # Live ncursesw terminal dashboard
-├── tests/                      # CTest unit, persistence & fault-injection suite (9 targets)
+├── include/aegis/              # Public C++20 headers (<aegis/...>)
+│   ├── model/                  # Job, JobState, Resource, Node, NodeState, FailureInfo
+│   ├── scheduling/             # JobQueue, Scheduler (Requirements/Rank/Backfill), WorkloadProfiler
+│   ├── runtime/                # Executor, JobMonitor, FailureDetector, RecoveryManager, HwlocTopology, StateStore, ClusterEngine
+│   ├── adapter/                # SchedulerAdapter interface & bounded LocalClusterAdapter
+│   └── ui/                     # AegisCLI & AegisTUI headers
+├── src/                        # Private .cpp implementations mirroring include/aegis/
+├── apps/
+│   └── main.cpp                # Aegis_Scheduler HPX entry point (cli, tui, exec, topo, nodes, demo)
+├── scripts/                    # check_limits.py & aegis_agent.py out-of-process sidecar
+├── tests/                      # CTest unit, energy, persistence & fault-injection suite (12 targets)
 └── docs/                       # Architecture, lifecycle, matchmaking, recovery & research docs
 ```
 

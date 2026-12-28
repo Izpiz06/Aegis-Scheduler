@@ -9,21 +9,11 @@ Instructions for AI coding agents and automated contributors working in **Aegis 
 Aegis Scheduler is a C++20 HPC job scheduler and self-healing orchestration engine inspired by HTCondor and Slurm, using **HPX 2.0.0** (optional for `aegis_core` + tests, required for `Aegis_Scheduler`), **libhwloc**, and **ncursesw**.
 
 Key directories:
-* `src/Job/` — `Job`, `JobState` lifecycle state machine, and `dispatch_epoch_` fencing.
-* `src/Resource/` — Consumable CPU, Memory, and GPU accounting with over-allocation guards.
-* `src/Node/` — `Node`, `NodeState` (`READY`, `DRAINING`, `DOWN`), partitions, and feature tags.
-* `src/Queue/` — Priority-ordered `JobQueue` with stable FIFO and `age_jobs()`.
-* `src/Scheduler/` — Requirements/Rank matchmaking (`FIRST_FIT`, `BEST_FIT`, `LEAST_LOADED`) and EASY backfilling.
-* `src/Execution/` — Non-blocking POSIX `fork()`/`execvp()` launcher (`Executor`).
-* `src/Monitoring/` — Non-blocking `waitpid(WNOHANG)` poller (`JobMonitor`), timeout enforcement, and commit fence.
-* `src/Failure/` — `FailureDetector` classifying exit codes, POSIX signals, and timeouts (`FAILED` vs `HELD`).
-* `src/Recovery/` — `RecoveryManager` applying retry budgets and wall-clock time-limit bumps.
-* `src/Profiler/` — Online EMA `WorkloadProfiler` for proactive time-limit sizing.
-* `src/Topology/` — Real host hardware discovery via `libhwloc`.
-* `src/Persistence/` — `StateStore` for saving/loading `WorkloadProfiler` stats and `Job` records.
-* `src/Cluster/` — Thread-safe `ClusterEngine` control plane.
-* `src/CLI/` & `src/TUI/` — Manual/interactive CLI (`aegis_cli`) and `ncursesw` dashboard (`aegis_tui`).
-* `tests/` — CTest suite (9 targets).
+* `include/aegis/` — Public headers (`model/`, `scheduling/`, `runtime/`, `adapter/`, `ui/`) included via `#include "aegis/..."`.
+* `src/` — Private `.cpp` implementations mirroring `include/aegis/`.
+* `apps/main.cpp` — `Aegis_Scheduler` HPX runtime entry point (`cli`, `tui`, `exec`, `topo`, `nodes`, `demo`).
+* `scripts/` — `check_limits.py` and `aegis_agent.py` out-of-process policy sidecar.
+* `tests/` — CTest suite (12 targets).
 
 ---
 
@@ -53,7 +43,7 @@ ASAN_OPTIONS=detect_leaks=0 ctest --test-dir build-asan --output-on-failure
    * **Never** use `cassert` (`assert(...)`) in `tests/`. Under `-DCMAKE_BUILD_TYPE=Release` (`-DNDEBUG`), `assert(...)` compiles out and skips side effects.
    * Always include `tests/test_common.h` and use `AEGIS_CHECK(cond)`.
 2. **Line & File Limits (`scripts/check_limits.py`)**:
-   * Every file in `src/`, `tests/`, and `main.cpp` must have `<= 120` characters per line and `<= 500` lines per file.
+   * Every file in `include/`, `src/`, `apps/`, and `tests/` must have `<= 120` characters per line and `<= 500` lines per file.
 3. **Documentation**:
    * Do **not** use emojis in `README.md`, `docs/`, `CONTRIBUTING.md`, or code comments.
    * Use Doxygen-style doc comments (`/** ... */`) for new public classes, structs, and methods.

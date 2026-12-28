@@ -38,7 +38,7 @@ ctest --test-dir build-asan --output-on-failure
 * **Standard**: C++20 (`CMAKE_CXX_STANDARD 20`), RAII resource management, `enum class` over unscoped enums, and explicit error/invariant checks.
 * **Documentation**: Use Doxygen-style doc comments (`/** ... */`) on public classes, structs, and methods. Keep documentation free of emojis.
 * **Automated Limits (`scripts/check_limits.py`)**:
-  CI enforces two structural limits across all files in `src/`, `tests/`, and `main.cpp`:
+  CI enforces two structural limits across all files in `include/`, `src/`, `apps/`, and `tests/`:
   * **NOC (Number of Characters per line)**: `<= 120` characters
   * **LOC (Lines of Code per file)**: `<= 500` lines
 

@@ -267,3 +267,15 @@ Wrapped `ClusterEngine` behind an abstract `SchedulerAdapter` (`LocalClusterAdap
 **Reason**
 
 Keeps the C++20 scheduling loop fast and deterministic while allowing external or agentic controllers to tune energy/backfill policies safely within hard operational guardrails.
+
+---
+
+## Decision 023 — Standard `include/aegis/` + `src/` + `apps/` Layout
+
+**Decision**
+
+Separated public headers into `include/aegis/<domain>/` (`model/`, `scheduling/`, `runtime/`, `adapter/`, `ui/`), private implementations into `src/<domain>/`, and the executable entry point into `apps/main.cpp`.
+
+**Reason**
+
+Eliminates 16 flat `include_directories` paths in CMake, prevents header-name collisions via `#include "aegis/..."`, and aligns in-tree include paths with installed package headers (`cmake --install`).

@@ -1,5 +1,5 @@
-#include "state_store.h"
-#include "cluster_engine.h"
+#include "aegis/runtime/state_store.h"
+#include "aegis/runtime/cluster_engine.h"
 #include "test_common.h"
 #include <cstdio>
 #include <iostream>

@@ -1,4 +1,4 @@
-#include "local_cluster_adapter.h"
+#include "aegis/adapter/local_cluster_adapter.h"
 #include "test_common.h"
 #include <chrono>
 #include <iostream>

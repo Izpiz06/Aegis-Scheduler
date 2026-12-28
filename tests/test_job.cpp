@@ -1,5 +1,5 @@
-#include "job.h"
-#include "job_state.h"
+#include "aegis/model/job.h"
+#include "aegis/model/job_state.h"
 #include "test_common.h"
 #include <iostream>
 

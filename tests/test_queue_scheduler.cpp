@@ -1,5 +1,5 @@
-#include "job_queue.h"
-#include "scheduler.h"
+#include "aegis/scheduling/job_queue.h"
+#include "aegis/scheduling/scheduler.h"
 #include "test_common.h"
 #include <iostream>
 #include <memory>
