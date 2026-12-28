@@ -4,7 +4,7 @@ PROJECT_NAME           = "Aegis Scheduler"
 PROJECT_BRIEF          = "C++20 HPC Job Scheduling & Self-Healing Orchestration on HPX"
 OUTPUT_DIRECTORY       = build/docs
 
-INPUT                  = src main.cpp README.md docs
+INPUT                  = include src apps README.md docs
 FILE_PATTERNS          = *.h *.hpp *.cpp *.md
 RECURSIVE              = YES
 USE_MDFILE_AS_MAINPAGE = README.md

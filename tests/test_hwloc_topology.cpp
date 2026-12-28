@@ -1,5 +1,5 @@
-#include "hwloc_topology.h"
-#include "cluster_engine.h"
+#include "aegis/runtime/hwloc_topology.h"
+#include "aegis/runtime/cluster_engine.h"
 #include "test_common.h"
 #include <iostream>
 

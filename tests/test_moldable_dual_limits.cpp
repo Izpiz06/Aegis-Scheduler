@@ -1,7 +1,7 @@
-#include "executor.h"
-#include "job_monitor.h"
-#include "scheduler.h"
-#include "workload_profiler.h"
+#include "aegis/runtime/executor.h"
+#include "aegis/runtime/job_monitor.h"
+#include "aegis/scheduling/scheduler.h"
+#include "aegis/scheduling/workload_profiler.h"
 #include "test_common.h"
 #include <chrono>
 #include <memory>

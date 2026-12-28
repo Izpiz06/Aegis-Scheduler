@@ -1,6 +1,6 @@
-#include "resource.h"
-#include "node.h"
-#include "job.h"
+#include "aegis/model/resource.h"
+#include "aegis/model/node.h"
+#include "aegis/model/job.h"
 #include "test_common.h"
 #include <iostream>
 

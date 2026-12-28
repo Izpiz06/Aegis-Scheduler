@@ -38,91 +38,57 @@ if(NOT NCURSES_FOUND)
     endif()
 endif()
 
+include(GNUInstallDirs)
+
 add_library(aegis_core STATIC
-        src/Job/job_state.h
-        src/Job/job_state.cpp
-        src/Job/job.h
-        src/Job/job.cpp
-        src/Resource/resource.h
-        src/Resource/resource.cpp
-        src/Node/node_state.h
-        src/Node/node_state.cpp
-        src/Node/node.h
-        src/Node/node.cpp
-        src/Queue/job_queue.h
-        src/Queue/job_queue.cpp
-        src/Scheduler/scheduler.h
-        src/Scheduler/scheduler.cpp
-        src/Execution/executor.h
-        src/Execution/executor.cpp
-        src/Monitoring/monitoring_event.h
-        src/Monitoring/job_monitor.h
-        src/Monitoring/job_monitor.cpp
-        src/Failure/failure_info.h
-        src/Failure/failure_detector.h
-        src/Failure/failure_detector.cpp
-        src/Recovery/recovery_action.h
-        src/Recovery/recovery_manager.h
-        src/Recovery/recovery_manager.cpp
-        src/Profiler/workload_profiler.h
-        src/Profiler/workload_profiler.cpp
-        src/Topology/hwloc_topology.h
-        src/Topology/hwloc_topology.cpp
-        src/Persistence/state_store.h
-        src/Persistence/state_store.cpp
-        src/Cluster/cluster_engine.h
-        src/Cluster/cluster_engine.cpp
-        src/Adapter/scheduler_adapter.h
-        src/Adapter/local_cluster_adapter.h
-        src/Adapter/local_cluster_adapter.cpp)
+        src/model/job_state.cpp
+        src/model/job.cpp
+        src/model/resource.cpp
+        src/model/node_state.cpp
+        src/model/node.cpp
+        src/scheduling/job_queue.cpp
+        src/scheduling/scheduler.cpp
+        src/scheduling/workload_profiler.cpp
+        src/runtime/executor.cpp
+        src/runtime/job_monitor.cpp
+        src/runtime/failure_detector.cpp
+        src/runtime/recovery_manager.cpp
+        src/runtime/hwloc_topology.cpp
+        src/runtime/state_store.cpp
+        src/runtime/cluster_engine.cpp
+        src/adapter/local_cluster_adapter.cpp)
 
 target_include_directories(aegis_core PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Job>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Resource>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Node>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Queue>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Scheduler>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Execution>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Monitoring>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Failure>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Recovery>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Profiler>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Topology>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Persistence>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Cluster>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/Adapter>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
         ${HWLOC_INCLUDE_DIRS})
 
 target_link_libraries(aegis_core PUBLIC ${HWLOC_LIBRARIES})
 
 add_library(aegis_ui STATIC
-        src/CLI/aegis_cli.h
-        src/CLI/aegis_cli.cpp
-        src/TUI/aegis_tui.h
-        src/TUI/aegis_tui.cpp)
+        src/ui/aegis_cli.cpp
+        src/ui/aegis_tui.cpp)
 
 target_include_directories(aegis_ui PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/CLI>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/TUI>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
         ${NCURSES_INCLUDE_DIRS})
 
 target_link_libraries(aegis_ui PUBLIC aegis_core ${NCURSES_LIBRARIES})
 
 if(HPX_FOUND)
     message(STATUS "HPX found: building Aegis_Scheduler runtime binary")
-    add_executable(Aegis_Scheduler main.cpp)
+    add_executable(Aegis_Scheduler apps/main.cpp)
     target_link_libraries(Aegis_Scheduler PRIVATE aegis_ui HPX::hpx HPX::wrap_main)
     install(TARGETS Aegis_Scheduler RUNTIME DESTINATION bin)
 else()
     message(STATUS "HPX not found: skipping Aegis_Scheduler binary; building aegis_core and CTest suite")
 endif()
 
-include(GNUInstallDirs)
 install(TARGETS aegis_core aegis_ui
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
-install(DIRECTORY src/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/aegis
-        FILES_MATCHING PATTERN "*.h")
+install(DIRECTORY include/aegis DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 install(FILES README.md LICENSE DESTINATION ${CMAKE_INSTALL_DOCDIR})
 
 set(CPACK_PACKAGE_NAME "aegis-scheduler")

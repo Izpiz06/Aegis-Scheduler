@@ -1,5 +1,5 @@
-#include "workload_profiler.h"
-#include "scheduler.h"
+#include "aegis/scheduling/workload_profiler.h"
+#include "aegis/scheduling/scheduler.h"
 #include "test_common.h"
 #include <iostream>
 #include <memory>

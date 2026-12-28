@@ -1,5 +1,5 @@
-#include "aegis_cli.h"
-#include "cluster_engine.h"
+#include "aegis/ui/aegis_cli.h"
+#include "aegis/runtime/cluster_engine.h"
 #include "test_common.h"
 
 #include <memory>

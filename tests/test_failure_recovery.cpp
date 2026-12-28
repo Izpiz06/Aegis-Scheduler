@@ -1,5 +1,5 @@
-#include "failure_detector.h"
-#include "recovery_manager.h"
+#include "aegis/runtime/failure_detector.h"
+#include "aegis/runtime/recovery_manager.h"
 #include "test_common.h"
 #include <csignal>
 #include <iostream>
