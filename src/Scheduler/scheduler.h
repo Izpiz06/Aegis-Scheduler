@@ -18,7 +18,8 @@
 enum class SchedulingPolicy {
     FIRST_FIT,
     BEST_FIT,
-    LEAST_LOADED
+    LEAST_LOADED,
+    ENERGY_EFFICIENT
 };
 
 /**
@@ -43,15 +44,19 @@ class Scheduler {
 private:
     std::vector<std::shared_ptr<Node>> nodes_;
     SchedulingPolicy policy_;
+    double power_cap_watts_ = 0.0; // 0 = unlimited
 
     std::shared_ptr<Node> select_node(const Job& job) const;
 
 public:
     explicit Scheduler(SchedulingPolicy policy = SchedulingPolicy::FIRST_FIT);
 
-    // Policy configuration
+    // Policy & Power Cap configuration
     SchedulingPolicy get_policy() const;
     void set_policy(SchedulingPolicy policy);
+    double get_power_cap_watts() const;
+    void set_power_cap_watts(double cap_watts);
+    double get_total_power_watts() const;
 
     // Node Registration
     void add_node(std::shared_ptr<Node> node);

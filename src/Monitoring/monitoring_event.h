@@ -49,6 +49,7 @@ struct MonitoringEvent {
     FailureInfo failure;
     std::string message;
     uint64_t epoch = 0;
+    double energy_joules = 0.0;
 
     std::string to_string_summary() const {
         std::ostringstream oss;

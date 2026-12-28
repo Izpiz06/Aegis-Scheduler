@@ -37,6 +37,7 @@ Job::Job(int id,
       exit_code_(-1),
       time_limit_ms_(time_limit_ms > 0 ? time_limit_ms : 0),
       expected_time_ms_(0),
+      energy_joules_(0.0),
       retry_count_(0),
       max_retries_(max_retries > 0 ? max_retries : 0),
       failure_info_() {}
@@ -124,6 +125,14 @@ bool Job::is_active_epoch(uint64_t epoch) const {
 }
 
 int Job::get_exit_code() const { return exit_code_; }
+
+double Job::get_energy_joules() const { return energy_joules_; }
+
+void Job::record_energy_joules(double joules) {
+    if (joules > 0.0) {
+        energy_joules_ = joules;
+    }
+}
 
 int64_t Job::get_elapsed_time_ms() const {
     if (start_time_ == std::chrono::system_clock::time_point()) {

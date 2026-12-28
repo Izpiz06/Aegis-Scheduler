@@ -168,14 +168,33 @@ bool ClusterEngine::set_node_state(int node_id, NodeState state) {
 void ClusterEngine::set_policy(SchedulingPolicy policy) {
     std::lock_guard<std::mutex> lock(mutex_);
     scheduler_.set_policy(policy);
-    std::string pname = (policy == SchedulingPolicy::FIRST_FIT) ? "FIRST_FIT" :
-                        (policy == SchedulingPolicy::BEST_FIT)  ? "BEST_FIT"  : "LEAST_LOADED";
+    std::string pname =
+        (policy == SchedulingPolicy::FIRST_FIT)        ? "FIRST_FIT" :
+        (policy == SchedulingPolicy::BEST_FIT)         ? "BEST_FIT" :
+        (policy == SchedulingPolicy::LEAST_LOADED)     ? "LEAST_LOADED" :
+                                                         "ENERGY_EFFICIENT";
     append_log("Scheduler policy switched to " + pname);
 }
 
 SchedulingPolicy ClusterEngine::get_policy() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return scheduler_.get_policy();
+}
+
+void ClusterEngine::set_power_cap_watts(double cap_watts) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    scheduler_.set_power_cap_watts(cap_watts);
+    append_log("Cluster power cap set to " + std::to_string(static_cast<int>(cap_watts)) + "W");
+}
+
+double ClusterEngine::get_power_cap_watts() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return scheduler_.get_power_cap_watts();
+}
+
+double ClusterEngine::get_total_power_watts() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return scheduler_.get_total_power_watts();
 }
 
 std::vector<Allocation> ClusterEngine::schedule_and_launch_step(int64_t backfill_slack_ms) {

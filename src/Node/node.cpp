@@ -71,6 +71,30 @@ Resource& Node::get_resource() {
     return resource_;
 }
 
+const PowerProfile& Node::get_power_profile() const {
+    return power_profile_;
+}
+
+void Node::set_power_profile(const PowerProfile& profile) {
+    power_profile_ = profile;
+}
+
+double Node::estimate_power_watts(int extra_cpus) const {
+    int total = resource_.get_total_cpus();
+    if (total <= 0) return power_profile_.idle_watts;
+    int used = std::min(total, resource_.get_allocated_cpus() + std::max(0, extra_cpus));
+    double util = static_cast<double>(used) / static_cast<double>(total);
+    return power_profile_.idle_watts +
+           (power_profile_.peak_watts - power_profile_.idle_watts) * util;
+}
+
+double Node::estimate_marginal_power_watts(int cpus) const {
+    int total = resource_.get_total_cpus();
+    if (total <= 0 || cpus <= 0) return 0.0;
+    double frac = static_cast<double>(std::min(total, cpus)) / static_cast<double>(total);
+    return (power_profile_.peak_watts - power_profile_.idle_watts) * frac;
+}
+
 bool Node::can_fit(const Job& job) const {
     if (state_ != NodeState::READY) {
         return false;

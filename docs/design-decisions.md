@@ -243,3 +243,27 @@ Separated `Job` wall-clock limits into `expected_time_ms` (soft estimate for EAS
 **Reason**
 
 Separating soft expected runtime from hard kill limits resolves the HPC backfilling vs. premature-timeout dilemma, while moldable allocations improve cluster utilization without sacrificing rigid-job compatibility.
+
+---
+
+## Decision 021 — Power Profiles, Energy Accounting, and ENERGY_EFFICIENT Policy
+
+**Decision**
+
+Added `PowerProfile` (`idle_watts`, `peak_watts`, `PowerTier`) on `Node`, modeled per-job `energy_joules_` in `JobMonitor::poll()` and `WorkloadProfiler`, and added `SchedulingPolicy::ENERGY_EFFICIENT` plus cluster power capping in `Scheduler`.
+
+**Reason**
+
+Enables energy-to-solution and Energy-Delay Product (EDP) optimization across heterogeneous performance/eco compute nodes.
+
+---
+
+## Decision 022 — SchedulerAdapter Layer and Bounded Out-of-Process Agent Sidecar
+
+**Decision**
+
+Wrapped `ClusterEngine` behind an abstract `SchedulerAdapter` (`LocalClusterAdapter`) that enforces hard `PolicyBounds` on all external policy updates, paired with an out-of-process `scripts/aegis_agent.py` JSON-line sidecar.
+
+**Reason**
+
+Keeps the C++20 scheduling loop fast and deterministic while allowing external or agentic controllers to tune energy/backfill policies safely within hard operational guardrails.

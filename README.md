@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Runtime-HPX%202.0.0-6366F1?style=flat-square" alt="HPX 2.0.0" />
   <img src="https://img.shields.io/badge/Topology-hwloc-0EA5E9?style=flat-square" alt="hwloc" />
   <img src="https://img.shields.io/badge/TUI-ncursesw-10B981?style=flat-square" alt="ncursesw" />
-  <img src="https://img.shields.io/badge/Tests-CTest%2011%2F11-22C55E?style=flat-square" alt="CTest 11/11" />
+  <img src="https://img.shields.io/badge/Tests-CTest%2012%2F12-22C55E?style=flat-square" alt="CTest 12/12" />
   <a href="https://izpiz06.github.io/Aegis-Scheduler/index.html"><img src="https://img.shields.io/badge/Docs-Doxygen%20Pages-0EA5E9?style=flat-square" alt="Doxygen Docs" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue?style=flat-square" alt="Apache 2.0 License" /></a>
 </p>
@@ -88,6 +88,7 @@ Aegis-Scheduler/
 │   ├── Topology/               # Real host hardware discovery via libhwloc
 │   ├── Persistence/            # StateStore for Job & WorkloadProfiler persistence
 │   ├── Cluster/                # Unified thread-safe ClusterEngine control plane
+│   ├── Adapter/                # SchedulerAdapter interface & bounded LocalClusterAdapter
 │   ├── CLI/                    # Manual & interactive operator shell
 │   └── TUI/                    # Live ncursesw terminal dashboard
 ├── tests/                      # CTest unit, persistence & fault-injection suite (9 targets)
