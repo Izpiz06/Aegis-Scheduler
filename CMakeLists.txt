@@ -49,7 +49,7 @@ add_library(aegis_core STATIC
         src/scheduling/job_queue.cpp
         src/scheduling/scheduler.cpp
         src/scheduling/workload_profiler.cpp
-        src/scheduling/mocc_engine.cpp
+        src/scheduling/effinciomer_engine.cpp
         src/runtime/executor.cpp
         src/runtime/job_monitor.cpp
         src/runtime/failure_detector.cpp
@@ -119,7 +119,7 @@ set(AEGIS_TEST_TARGETS
         test_cli
         test_moldable_dual_limits
         test_energy_benchmarks
-        test_mocc_adapters)
+        test_effinciomer_adapters)
 
 foreach(TEST_NAME ${AEGIS_TEST_TARGETS})
     add_executable(${TEST_NAME} tests/${TEST_NAME}.cpp)

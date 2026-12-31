@@ -2,7 +2,7 @@
 
 #include "aegis/adapter/trace_replay_adapter.h"
 #include "aegis/runtime/experiment_csv_logger.h"
-#include "aegis/scheduling/mocc_engine.h"
+#include "aegis/scheduling/effinciomer_engine.h"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -25,7 +25,7 @@ struct SimConfig {
  * @brief Aggregate cluster-wide metrics produced by a TraceSimulator run.
  */
 struct SimSummary {
-    AegisMetaPolicy policy = AegisMetaPolicy::MOCC_AEGIS;
+    AegisMetaPolicy policy = AegisMetaPolicy::EFFINCIOMER;
     size_t completed_jobs = 0;
     double makespan_s = 0.0;
     double total_joules = 0.0;

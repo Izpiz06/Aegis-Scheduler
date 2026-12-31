@@ -57,7 +57,7 @@ bool can_fit_resources(const SimNode& node, const TraceJobEntry& e) {
 int pick_node(const std::vector<SimNode>& nodes,
               const std::vector<ActiveSimJob>& jobs,
               const TraceJobEntry& e,
-              const MoccEngine& mocc,
+              const EffinciomerEngine& engine,
               AegisMetaPolicy policy) {
     int best_node = -1;
     double best_score = std::numeric_limits<double>::max();
@@ -81,9 +81,9 @@ int pick_node(const std::vector<SimNode>& nodes,
             if (comb.max_component() > 1.0f) continue;
         }
 
-        if (policy == AegisMetaPolicy::MOCC_AEGIS && !node.running_indices.empty()) {
-            if (mocc.is_node_backed_off(node.id) ||
-                mocc.decide_dispatch_mode(node.id, comb) == DispatchMode::PESSIMISTIC) {
+        if (policy == AegisMetaPolicy::EFFINCIOMER && !node.running_indices.empty()) {
+            if (engine.is_node_backed_off(node.id) ||
+                engine.decide_dispatch_mode(node.id, comb) == DispatchMode::PESSIMISTIC) {
                 continue;
             }
         }
@@ -123,7 +123,7 @@ SimSummary TraceSimulator::run(const std::vector<TraceJobEntry>& entries,
                                 cfg_.mem_mb_per_node, false, {}});
     }
 
-    MoccEngine mocc(policy);
+    EffinciomerEngine effinciomer(policy);
     std::vector<ActiveSimJob> jobs;
     jobs.reserve(sorted.size());
     for (const auto& e : sorted) {
@@ -160,7 +160,7 @@ SimSummary TraceSimulator::run(const std::vector<TraceJobEntry>& entries,
         while (!pending.empty()) {
             size_t jidx = pending.front();
             pending.pop_front();
-            int nid = pick_node(nodes, jobs, jobs[jidx].entry, mocc, policy);
+            int nid = pick_node(nodes, jobs, jobs[jidx].entry, effinciomer, policy);
             if (nid < 0) {
                 deferred.push_back(jidx);
                 continue;
@@ -194,16 +194,16 @@ SimSummary TraceSimulator::run(const std::vector<TraceJobEntry>& entries,
             continue;
         }
 
-        // Advance active nodes: update MOCC telemetry, power, and work progress
+        // Advance active nodes: update Effinciomer telemetry, power, and work progress
         for (auto& node : nodes) {
             if (node.running_indices.empty()) {
-                mocc.update_node_telemetry(node.id, ResourceVec{});
+                effinciomer.update_node_telemetry(node.id, ResourceVec{});
                 node.throttled = false;
                 continue;
             }
 
             ResourceVec load = compute_node_load(node, jobs);
-            auto evs = mocc.update_node_telemetry(node.id, load);
+            auto evs = effinciomer.update_node_telemetry(node.id, load);
             for (const auto& ev : evs) {
                 ++summary.total_mode_switches;
                 if (ev.backoff_triggered) {
@@ -211,7 +211,7 @@ SimSummary TraceSimulator::run(const std::vector<TraceJobEntry>& entries,
                     node.throttled = true;
                 }
             }
-            if (!mocc.is_node_backed_off(node.id)) {
+            if (!effinciomer.is_node_backed_off(node.id)) {
                 node.throttled = false;
             }
 
@@ -247,7 +247,7 @@ SimSummary TraceSimulator::run(const std::vector<TraceJobEntry>& entries,
                     if (csv) {
                         csv->log_row(ExperimentRow{
                             jobs[jidx].entry.job_id, policy, wait_s, rt_s, avg_w, joules, edp,
-                            mocc.get_node_state(node.id).mode_switches
+                            effinciomer.get_node_state(node.id).mode_switches
                         });
                     }
                 } else {
