@@ -279,3 +279,27 @@ Separated public headers into `include/aegis/<domain>/` (`model/`, `scheduling/`
 **Reason**
 
 Eliminates 16 flat `include_directories` paths in CMake, prevents header-name collisions via `#include "aegis/..."`, and aligns in-tree include paths with installed package headers (`cmake --install`).
+
+---
+
+## Decision 024 — 5D ResourceVec Telemetry and MOCC Contention Temperature Engine
+
+**Decision**
+
+Added `ResourceVec` (CPU, DDR, SM, HBM, PCIe), a read-only `TelemetryCollector` (`/proc/stat`, `/proc/meminfo`, `powercap/intel-rapl`, optional runtime `dlopen` NVML), `MoccEngine` per-node decaying 5D contention temperatures with graduated 3-tick backoff, and `ExperimentCsvLogger` across all 4 ablation policies (`exclusive`, `naive_concurrent`, `omecs_static`, `mocc_aegis`).
+
+**Reason**
+
+Enables safe, root-optional contention detection and hybrid optimistic/pessimistic dispatch switching with plot-ready CSV ablation logging.
+
+---
+
+## Decision 025 — TraceReplayAdapter and SlurmAdapter Backends
+
+**Decision**
+
+Extended `SchedulerAdapter` with `dispatch(job_id, node_id, mode)` and `apply_actuation(node_id, power_cap, cpu_quota)` and added `TraceReplayAdapter` (SWF/CSV trace ingestion) and `SlurmAdapter` (`sbatch`/`squeue`/`scontrol`/`nvidia-smi` with `dry_run` support).
+
+**Reason**
+
+Decouples Aegis's policy engine from local-only execution so the same heuristics run on historical traces in CI or on Slurm GPU clusters.

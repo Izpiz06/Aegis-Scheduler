@@ -4,63 +4,115 @@
 #include <hpx/runtime_local/runtime_local.hpp>
 
 #include "aegis/runtime/cluster_engine.h"
+#include "aegis/runtime/experiment_csv_logger.h"
+#include "aegis/runtime/telemetry_collector.h"
+#include "aegis/scheduling/mocc_engine.h"
+#include "aegis/adapter/trace_replay_adapter.h"
 #include "aegis/ui/aegis_cli.h"
 #include "aegis/ui/aegis_tui.h"
 
+#include <chrono>
 #include <iostream>
 #include <string>
-#include <chrono>
+#include <unordered_map>
 
 namespace {
 
-int run_automated_demo(ClusterEngine& engine, std::size_t hpx_threads) {
+AegisMetaPolicy parse_meta_policy(const std::string& val) {
+    if (val == "exclusive")        return AegisMetaPolicy::EXCLUSIVE;
+    if (val == "naive_concurrent") return AegisMetaPolicy::NAIVE_CONCURRENT;
+    if (val == "omecs_static")     return AegisMetaPolicy::OMECS_STATIC;
+    return AegisMetaPolicy::MOCC_AEGIS;
+}
+
+SchedulingPolicy to_scheduling_policy(AegisMetaPolicy p) {
+    switch (p) {
+        case AegisMetaPolicy::EXCLUSIVE:        return SchedulingPolicy::LEAST_LOADED;
+        case AegisMetaPolicy::NAIVE_CONCURRENT: return SchedulingPolicy::FIRST_FIT;
+        case AegisMetaPolicy::OMECS_STATIC:     return SchedulingPolicy::BEST_FIT;
+        case AegisMetaPolicy::MOCC_AEGIS:       return SchedulingPolicy::ENERGY_EFFICIENT;
+    }
+    return SchedulingPolicy::ENERGY_EFFICIENT;
+}
+
+int run_ablation_loop(ClusterEngine& engine,
+                      AegisMetaPolicy meta_policy,
+                      const std::string& trace_path,
+                      const std::string& csv_path,
+                      std::size_t hpx_threads) {
     std::cout << "=========================================================\n";
-    std::cout << "  Aegis Scheduler (HPX + hwloc) - Automated Demo         \n";
+    std::cout << "  Aegis Scheduler (HPX + MOCC) | Policy: "
+              << to_string(meta_policy) << "\n";
     std::cout << "=========================================================\n";
     std::cout << "HPX Worker OS Threads: " << hpx_threads << "\n\n";
-    std::cout << engine.get_topology().to_string_tree() << "\n";
 
-    // Submit diverse workloads
-    engine.submit_job("alice", "/bin/echo", {"GPU training task finished cleanly"},
-                      2, 2048, 1, 50, 0, 0, "gpu", {"a100"});
-    engine.submit_job("bob", "/bin/false", {}, 1, 1024, 0, 40, 0, 0);
-    engine.submit_job("carol", "/usr/bin/non_existent_binary_xyz", {}, 1, 1024, 0, 30, 0, 2);
-    engine.submit_job("dave", "/bin/sleep", {"1"}, 1, 1024, 0, 20, 450, 2);
+    MoccEngine mocc(meta_policy);
+    TelemetryCollector collector;
+    TraceReplayAdapter trace_adapter(engine);
+    ExperimentCsvLogger csv(csv_path.empty() ? "aegis_ablation.csv" : csv_path);
+
+    if (!trace_path.empty()) {
+        bool loaded = (trace_path.size() >= 4 &&
+                       trace_path.substr(trace_path.size() - 4) == ".swf")
+                          ? trace_adapter.load_swf(trace_path)
+                          : trace_adapter.load_csv(trace_path);
+        if (!loaded) {
+            std::cerr << "Failed to load trace file: " << trace_path << "\n";
+            return 1;
+        }
+        trace_adapter.replay_next_batch(trace_adapter.remaining_trace_count());
+    } else {
+        engine.submit_job("alice", "/bin/echo", {"GPU training task finished cleanly"},
+                          2, 2048, 1, 50, 0, 0, "gpu", {"a100"});
+        engine.submit_job("bob", "/bin/false", {}, 1, 1024, 0, 40, 0, 0);
+        engine.submit_job("carol", "/usr/bin/non_existent_binary_xyz", {}, 1, 1024, 0, 30, 0, 2);
+        engine.submit_job("dave", "/bin/sleep", {"1"}, 1, 1024, 0, 20, 450, 2);
+    }
 
     int iteration = 1;
+    std::unordered_map<int, uint64_t> job_switches;
     while (engine.has_pending_or_active()) {
         std::cout << ">>> Iteration " << iteration++ << " <<<\n";
+        TelemetrySample sample = collector.sample();
+        for (const auto& node : engine.get_nodes()) {
+            auto cevs = mocc.update_node_telemetry(node->get_id(), sample.load);
+            for (const auto& ce : cevs) {
+                std::cout << "  [MOCC Node " << ce.node_id << "] " << ce.message << "\n";
+            }
+        }
 
         auto launched = hpx::async([&engine]() {
-            return engine.schedule_and_launch_step(1000);
+            return engine.schedule_and_launch_step(-1);
         }).get();
 
         for (const auto& alloc : launched) {
+            DispatchMode dm = mocc.decide_dispatch_mode(alloc.node->get_id(), sample.load);
             std::cout << "  -> Launched [Job " << alloc.job->get_id() << "] on ["
-                      << alloc.node->get_name() << "] (PID " << alloc.job->get_pid()
-                      << ", Attempt #" << alloc.job->get_retry_count() << ")\n";
+                      << alloc.node->get_name() << "] Mode: " << to_string(dm)
+                      << " (PID " << alloc.job->get_pid() << ")\n";
         }
 
         hpx::this_thread::sleep_for(std::chrono::milliseconds(250));
-
         auto events = hpx::async([&engine]() {
             return engine.poll_and_recover_step();
         }).get();
 
         for (const auto& ev : events) {
             std::cout << "  " << ev.to_string_summary() << "\n";
+            job_switches[ev.job_id] = mocc.get_node_state(ev.node_id).mode_switches;
         }
     }
 
-    std::cout << "\n=========================================================\n";
-    std::cout << "       Final Job Diagnostics & Recovery Report           \n";
-    std::cout << "=========================================================\n";
     for (const auto& job : engine.get_all_jobs()) {
-        std::cout << "[Job " << job->get_id() << " - " << job->get_owner() << "] "
-                  << to_string(job->get_state()) << " | Retries: "
-                  << job->get_retry_count() << "/" << job->get_max_retries()
-                  << " | Runtime: " << job->get_elapsed_time_ms() << "ms\n";
+        double rt_s = static_cast<double>(job->get_elapsed_time_ms()) / 1000.0;
+        double joules = job->get_energy_joules();
+        double avg_w = (rt_s > 0.0) ? (joules / rt_s) : 0.0;
+        csv.log_row(ExperimentRow{
+            job->get_id(), meta_policy, 0.0, rt_s, avg_w, joules,
+            joules * rt_s, job_switches[job->get_id()]
+        });
     }
+    csv.flush();
     return 0;
 }
 
@@ -68,11 +120,34 @@ int run_automated_demo(ClusterEngine& engine, std::size_t hpx_threads) {
 
 int main(int argc, char* argv[]) {
     std::size_t hpx_threads = hpx::get_num_worker_threads();
+    AegisMetaPolicy meta_policy = AegisMetaPolicy::MOCC_AEGIS;
+    std::string mode = "--cli";
+    std::string trace_path;
+    std::string csv_path;
+    std::vector<std::string> exec_args;
+    bool in_exec = false;
 
-    ClusterEngine engine(SchedulingPolicy::BEST_FIT);
+    for (int i = 1; i < argc; ++i) {
+        std::string arg = argv[i];
+        if (in_exec) {
+            exec_args.push_back(arg);
+        } else if (arg.rfind("--policy=", 0) == 0) {
+            meta_policy = parse_meta_policy(arg.substr(9));
+        } else if (arg.rfind("--trace=", 0) == 0) {
+            trace_path = arg.substr(8);
+            mode = "--demo";
+        } else if (arg.rfind("--csv=", 0) == 0) {
+            csv_path = arg.substr(6);
+        } else if (arg == "--exec" || arg == "exec") {
+            mode = "--exec";
+            in_exec = true;
+        } else {
+            mode = arg;
+        }
+    }
+
+    ClusterEngine engine(to_scheduling_policy(meta_policy));
     engine.init_default_cluster(true);
-
-    std::string mode = (argc > 1) ? argv[1] : "--cli";
 
     if (mode == "--topo" || mode == "topo") {
         std::cout << engine.get_topology().to_string_tree();
@@ -84,15 +159,11 @@ int main(int argc, char* argv[]) {
         }
         return 0;
     }
-    if (mode == "--exec" || mode == "exec") {
-        std::vector<std::string> exec_args;
-        for (int i = 2; i < argc; ++i) {
-            exec_args.emplace_back(argv[i]);
-        }
+    if (mode == "--exec") {
         return AegisCLI::run_oneshot_exec(engine, exec_args);
     }
     if (mode == "--demo" || mode == "demo") {
-        return run_automated_demo(engine, hpx_threads);
+        return run_ablation_loop(engine, meta_policy, trace_path, csv_path, hpx_threads);
     }
     if (mode == "--tui" || mode == "tui") {
         AegisTUI::run(engine, hpx_threads);
@@ -103,6 +174,8 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
-    std::cout << "Usage: Aegis_Scheduler [cli | tui | demo | topo | nodes | exec [flags] -- <cmd> [args...]]\n";
+    std::cout << "Usage: Aegis_Scheduler [cli | tui | demo | topo | nodes | exec] "
+              << "[--policy=exclusive|naive_concurrent|omecs_static|mocc_aegis] "
+              << "[--trace=<file>] [--csv=<out.csv>]\n";
     return 1;
 }
