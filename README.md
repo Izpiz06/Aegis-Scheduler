@@ -144,9 +144,10 @@ doxygen Doxyfile
 ./build/Aegis_Scheduler topo
 ./build/Aegis_Scheduler nodes
 
-# Run automated HPX end-to-end demonstration or trace ablation with CSV output
+# Run automated HPX end-to-end demonstration, trace ablation, or Slurm meta-scheduler mode
 ./build/Aegis_Scheduler demo --policy=mocc_aegis --csv=aegis_ablation.csv
 ./build/Aegis_Scheduler demo --policy=exclusive --trace=workload.swf --csv=exclusive.csv
+./build/Aegis_Scheduler demo --adapter=slurm --slurm-dry-run --policy=mocc_aegis
 ```
 
 ---

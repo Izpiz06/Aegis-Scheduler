@@ -8,6 +8,7 @@
 #include "aegis/runtime/telemetry_collector.h"
 #include "aegis/scheduling/mocc_engine.h"
 #include "aegis/adapter/local_cluster_adapter.h"
+#include "aegis/adapter/slurm_adapter.h"
 #include "aegis/adapter/trace_replay_adapter.h"
 #include "aegis/ui/aegis_cli.h"
 #include "aegis/ui/aegis_tui.h"
@@ -125,12 +126,62 @@ int run_ablation_loop(ClusterEngine& engine,
     return 0;
 }
 
+int run_slurm_loop(AegisMetaPolicy meta_policy,
+                   bool dry_run,
+                   const std::string& partition,
+                   const std::string& csv_path,
+                   std::size_t hpx_threads) {
+    std::cout << "=========================================================\n";
+    std::cout << "  Aegis Meta-Scheduler (SlurmAdapter"
+              << (dry_run ? " DRY-RUN" : "") << ") | Policy: "
+              << to_string(meta_policy) << "\n";
+    std::cout << "=========================================================\n";
+    std::cout << "HPX Worker OS Threads: " << hpx_threads
+              << " | Partition: " << partition << "\n\n";
+
+    SlurmAdapter slurm(dry_run, partition);
+    MoccEngine mocc(meta_policy);
+    TelemetryCollector collector;
+    ExperimentCsvLogger csv(csv_path.empty() ? "aegis_slurm.csv" : csv_path);
+
+    TelemetrySample sample = hpx::async([&collector]() {
+        return collector.sample();
+    }).get();
+
+    auto cevs = mocc.update_node_telemetry(1, sample.load);
+    for (const auto& ce : cevs) {
+        std::cout << "  [MOCC Node " << ce.node_id << "] " << ce.message << "\n";
+        if (ce.backoff_triggered) {
+            slurm.apply_actuation(ce.node_id, 200.0, 50);
+        }
+    }
+
+    DispatchMode dm = mocc.decide_dispatch_mode(1, sample.load);
+    int job_id = slurm.submit("aegis", "/bin/sleep", {"1"}, 2, 2048, 1, 10, 60000);
+    slurm.dispatch(job_id, 1, dm);
+    slurm.poll();
+
+    for (const auto& cmd : slurm.get_command_log()) {
+        std::cout << "  [SlurmCmd] " << cmd << "\n";
+    }
+    csv.log_row(ExperimentRow{
+        job_id, meta_policy, 0.0, 0.0,
+        sample.host_power_watts + sample.gpu_power_watts, 0.0, 0.0,
+        mocc.get_node_state(1).mode_switches
+    });
+    csv.flush();
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
     std::size_t hpx_threads = hpx::get_num_worker_threads();
     AegisMetaPolicy meta_policy = AegisMetaPolicy::MOCC_AEGIS;
     std::string mode = "--cli";
+    std::string adapter_type = "local";
+    std::string partition = "gpu";
+    bool slurm_dry_run = false;
     std::string trace_path;
     std::string csv_path;
     std::vector<std::string> exec_args;
@@ -142,6 +193,12 @@ int main(int argc, char* argv[]) {
             exec_args.push_back(arg);
         } else if (arg.rfind("--policy=", 0) == 0) {
             meta_policy = parse_meta_policy(arg.substr(9));
+        } else if (arg.rfind("--adapter=", 0) == 0) {
+            adapter_type = arg.substr(10);
+        } else if (arg.rfind("--partition=", 0) == 0) {
+            partition = arg.substr(12);
+        } else if (arg == "--slurm-dry-run") {
+            slurm_dry_run = true;
         } else if (arg.rfind("--trace=", 0) == 0) {
             trace_path = arg.substr(8);
             mode = "--demo";
@@ -152,6 +209,13 @@ int main(int argc, char* argv[]) {
             in_exec = true;
         } else {
             mode = arg;
+        }
+    }
+
+    if (mode == "--demo" || mode == "demo") {
+        if (adapter_type == "slurm") {
+            return run_slurm_loop(meta_policy, slurm_dry_run, partition,
+                                  csv_path, hpx_threads);
         }
     }
 
@@ -185,6 +249,7 @@ int main(int argc, char* argv[]) {
 
     std::cout << "Usage: Aegis_Scheduler [cli | tui | demo | topo | nodes | exec] "
               << "[--policy=exclusive|naive_concurrent|omecs_static|mocc_aegis] "
+              << "[--adapter=local|slurm] [--slurm-dry-run] [--partition=<name>] "
               << "[--trace=<file>] [--csv=<out.csv>]\n";
     return 1;
 }
