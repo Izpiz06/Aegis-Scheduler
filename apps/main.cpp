@@ -7,6 +7,7 @@
 #include "aegis/runtime/experiment_csv_logger.h"
 #include "aegis/runtime/telemetry_collector.h"
 #include "aegis/scheduling/mocc_engine.h"
+#include "aegis/adapter/local_cluster_adapter.h"
 #include "aegis/adapter/trace_replay_adapter.h"
 #include "aegis/ui/aegis_cli.h"
 #include "aegis/ui/aegis_tui.h"
@@ -48,6 +49,7 @@ int run_ablation_loop(ClusterEngine& engine,
 
     MoccEngine mocc(meta_policy);
     TelemetryCollector collector;
+    LocalClusterAdapter adapter(engine);
     TraceReplayAdapter trace_adapter(engine);
     ExperimentCsvLogger csv(csv_path.empty() ? "aegis_ablation.csv" : csv_path);
 
@@ -73,11 +75,17 @@ int run_ablation_loop(ClusterEngine& engine,
     std::unordered_map<int, uint64_t> job_switches;
     while (engine.has_pending_or_active()) {
         std::cout << ">>> Iteration " << iteration++ << " <<<\n";
-        TelemetrySample sample = collector.sample();
+        TelemetrySample sample = hpx::async([&collector]() {
+            return collector.sample();
+        }).get();
+
         for (const auto& node : engine.get_nodes()) {
             auto cevs = mocc.update_node_telemetry(node->get_id(), sample.load);
             for (const auto& ce : cevs) {
                 std::cout << "  [MOCC Node " << ce.node_id << "] " << ce.message << "\n";
+                if (ce.backoff_triggered) {
+                    adapter.apply_actuation(ce.node_id, 200.0f, 0.5f);
+                }
             }
         }
 
@@ -87,6 +95,7 @@ int run_ablation_loop(ClusterEngine& engine,
 
         for (const auto& alloc : launched) {
             DispatchMode dm = mocc.decide_dispatch_mode(alloc.node->get_id(), sample.load);
+            adapter.dispatch(alloc.job->get_id(), alloc.node->get_id(), dm);
             std::cout << "  -> Launched [Job " << alloc.job->get_id() << "] on ["
                       << alloc.node->get_name() << "] Mode: " << to_string(dm)
                       << " (PID " << alloc.job->get_pid() << ")\n";

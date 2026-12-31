@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Runtime-HPX%202.0.0-6366F1?style=flat-square" alt="HPX 2.0.0" />
   <img src="https://img.shields.io/badge/Topology-hwloc-0EA5E9?style=flat-square" alt="hwloc" />
   <img src="https://img.shields.io/badge/TUI-ncursesw-10B981?style=flat-square" alt="ncursesw" />
-  <img src="https://img.shields.io/badge/Tests-CTest%2012%2F12-22C55E?style=flat-square" alt="CTest 12/12" />
+  <img src="https://img.shields.io/badge/Tests-CTest%2013%2F13-22C55E?style=flat-square" alt="CTest 13/13" />
   <a href="https://izpiz06.github.io/Aegis-Scheduler/index.html"><img src="https://img.shields.io/badge/Docs-Doxygen%20Pages-0EA5E9?style=flat-square" alt="Doxygen Docs" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue?style=flat-square" alt="Apache 2.0 License" /></a>
 </p>
@@ -62,6 +62,9 @@ RecoveryManager (Automated Retry with Wall-Clock Bump / HELD Quarantine)
 | **Failure Detection & Recovery** | Classifies exit codes, POSIX signals, and timeouts; routes environmental/timeout faults to `HELD` quarantine with automatic time-limit bumps. |
 | **Online Workload Profiling** | Per-executable Exponential Moving Average (EMA) and peak runtime tracking to proactively adjust underestimated time limits before dispatch. |
 | **State Persistence** | `StateStore` persists and restores `WorkloadProfiler` telemetry and queued/held `Job` records across restarts. |
+| **Meta-Scheduler Adapters** | Pluggable `SchedulerAdapter` (`poll`, `dispatch`, `apply_actuation`), `TraceReplayAdapter` (SWF/CSV), and `SlurmAdapter` (`sbatch`/`squeue`/`scontrol`). |
+| **5D Telemetry & MOCC Engine** | Read-only 5D `ResourceVec` (`cpu`, `ddr`, `sm`, `hbm`, `pcie`) via `/proc`, `sysfs powercap/intel-rapl`, and optional NVML (`dlopen`), driving `MoccEngine` `OPTIMISTIC`/`PESSIMISTIC` switching and 3-tick self-healing backoff. |
+| **Ablation CSV Logging** | `ExperimentCsvLogger` writes per-job `job_id,policy,queue_wait_s,runtime_s,avg_watts,total_joules,edp,mode_switches` across `exclusive`, `naive_concurrent`, `omecs_static`, and `mocc_aegis`. |
 | **Operator Interfaces** | One-shot manual CLI (`exec`, `topo`, `nodes`), interactive REPL (`cli` with `save`/`load`/`inspect`/`stats`), and live `ncursesw` dashboard (`tui`). |
 
 ---
@@ -74,16 +77,16 @@ Aegis-Scheduler/
 ├── assets/
 │   └── banner.png
 ├── include/aegis/              # Public C++20 headers (<aegis/...>)
-│   ├── model/                  # Job, JobState, Resource, Node, NodeState, FailureInfo
-│   ├── scheduling/             # JobQueue, Scheduler (Requirements/Rank/Backfill), WorkloadProfiler
-│   ├── runtime/                # Executor, JobMonitor, FailureDetector, RecoveryManager, HwlocTopology, StateStore, ClusterEngine
-│   ├── adapter/                # SchedulerAdapter interface & bounded LocalClusterAdapter
+│   ├── model/                  # Job, JobState, Resource, ResourceVec, Node, NodeState, FailureInfo
+│   ├── scheduling/             # JobQueue, Scheduler, WorkloadProfiler, MoccEngine
+│   ├── runtime/                # Executor, JobMonitor, FailureDetector, RecoveryManager, HwlocTopology, StateStore, ClusterEngine, TelemetryCollector, ExperimentCsvLogger
+│   ├── adapter/                # SchedulerAdapter, LocalClusterAdapter, TraceReplayAdapter, SlurmAdapter
 │   └── ui/                     # AegisCLI & AegisTUI headers
 ├── src/                        # Private .cpp implementations mirroring include/aegis/
 ├── apps/
 │   └── main.cpp                # Aegis_Scheduler HPX entry point (cli, tui, exec, topo, nodes, demo)
 ├── scripts/                    # check_limits.py & aegis_agent.py out-of-process sidecar
-├── tests/                      # CTest unit, energy, persistence & fault-injection suite (12 targets)
+├── tests/                      # CTest unit, energy, MOCC/adapter, persistence & fault-injection suite (13 targets)
 └── docs/                       # Architecture, lifecycle, matchmaking, recovery & research docs
 ```
 
@@ -141,8 +144,9 @@ doxygen Doxyfile
 ./build/Aegis_Scheduler topo
 ./build/Aegis_Scheduler nodes
 
-# Run automated HPX end-to-end demonstration
-./build/Aegis_Scheduler demo
+# Run automated HPX end-to-end demonstration or trace ablation with CSV output
+./build/Aegis_Scheduler demo --policy=mocc_aegis --csv=aegis_ablation.csv
+./build/Aegis_Scheduler demo --policy=exclusive --trace=workload.swf --csv=exclusive.csv
 ```
 
 ---

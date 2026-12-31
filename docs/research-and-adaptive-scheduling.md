@@ -19,7 +19,7 @@ Modern HPC workload-management research highlights three major gaps in classical
 ## 2. Implemented Novel Capabilities in Aegis
 
 ### A. Online Tail-Aware `WorkloadProfiler`
-Located in `src/Profiler/workload_profiler.h` and `src/Profiler/workload_profiler.cpp`:
+Located in `include/aegis/scheduling/workload_profiler.h` and `src/scheduling/workload_profiler.cpp`:
 * Aggregates per-executable telemetry online (`total_runs`, `completions`, `failures`, `timeouts`, `ema_runtime_ms`, `max_runtime_ms`).
 * Uses EMA (`alpha = 0.3` default) to track recent runtime shifts (concept-drift adaptivity) combined with peak-observed bounds.
 * Computes a tail-aware safety bound (`max(1.25 * ema_runtime_ms, 1.15 * max_runtime_ms)`) and proactively adjusts underestimated job time limits via `apply_proactive_sizing()` *before* dispatch, reducing wasted `TIMEOUT -> HELD -> Retry` cycles.
@@ -27,6 +27,14 @@ Located in `src/Profiler/workload_profiler.h` and `src/Profiler/workload_profile
 ### B. Starvation-Free Priority Aging + EASY Backfilling
 * `JobQueue::age_jobs()` prevents low-priority starvation across scheduling cycles.
 * `Scheduler::schedule_cycle(queue, head_of_line_slack_ms)` backfills bounded short jobs into idle resource fragments whenever the head-of-line job is blocked.
+
+### C. MOCC-Inspired 5D Contention Temperature Engine & Self-Healing Backoff
+Located in `include/aegis/scheduling/mocc_engine.h` and `src/scheduling/mocc_engine.cpp`:
+* Models per-node contention temperature `temp[5]` across five normalized hardware dimensions (`ResourceVec`: `cpu`, `ddr`, `sm`, `hbm`, `pcie`) fed by `TelemetryCollector` (`/proc/stat`, `/proc/meminfo`, `sysfs powercap/intel-rapl`, and optional runtime-loaded `libnvidia-ml.so.1`).
+* **Heat & Decay Update**: When a dimension crosses `saturation_knee` (default `0.80`) or an IPC drop is observed, `temp[d]` increases by `heat_step` (`0.30`); otherwise it decays exponentially (`temp[d] *= 0.75`).
+* **Hybrid Optimism Switching**: Nodes start `OPTIMISTIC` (co-location/MPS) to amortize static idle power and switch to `PESSIMISTIC` (exclusive/MIG isolation) when any dimension reaches `hot_threshold` (`0.70`), restoring `OPTIMISTIC` only after cooling below `cool_threshold` (`0.45`).
+* **Graduated 3-Tick Backoff**: After `backoff_windows` (`3`) consecutive hot ticks, `MoccEngine` marks the node backed off, triggers `SchedulerAdapter::apply_actuation()` (power cap / CPU quota, failing gracefully without privileges), and logs every transition and recovery event.
+* **4-Way Ablation & Pluggable Adapters**: `Aegis_Scheduler` supports `--policy=exclusive`, `--policy=naive_concurrent`, `--policy=omecs_static`, and `--policy=mocc_aegis`, paired with `TraceReplayAdapter` (SWF/CSV), `SlurmAdapter`, and `ExperimentCsvLogger`.
 
 ---
 
