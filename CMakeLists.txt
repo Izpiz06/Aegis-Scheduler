@@ -59,6 +59,7 @@ add_library(aegis_core STATIC
         src/runtime/cluster_engine.cpp
         src/runtime/telemetry_collector.cpp
         src/runtime/experiment_csv_logger.cpp
+        src/runtime/trace_simulator.cpp
         src/adapter/local_cluster_adapter.cpp
         src/adapter/trace_replay_adapter.cpp
         src/adapter/slurm_adapter.cpp)

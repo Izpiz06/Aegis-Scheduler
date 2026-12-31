@@ -2,6 +2,7 @@
 #include "aegis/adapter/trace_replay_adapter.h"
 #include "aegis/runtime/experiment_csv_logger.h"
 #include "aegis/runtime/telemetry_collector.h"
+#include "aegis/runtime/trace_simulator.h"
 #include "aegis/scheduling/mocc_engine.h"
 #include "test_common.h"
 #include <cstdio>
@@ -106,6 +107,36 @@ int main() {
         AEGIS_CHECK(header == "job_id,policy,queue_wait_s,runtime_s,avg_watts,total_joules,edp,mode_switches");
         AEGIS_CHECK(row.find("1,mocc_aegis,") == 0);
         std::remove(out_csv.c_str());
+    }
+
+    // 5. TraceSimulator analytical 4-policy ablation check (mixed cold + hot HBM jobs)
+    {
+        std::vector<TraceJobEntry> batch;
+        for (int i = 1; i <= 8; ++i) {
+            TraceJobEntry e;
+            e.job_id = i;
+            e.submit_ms = (i <= 4) ? 0 : 15000;
+            e.runtime_ms = 25000;
+            e.cpus = 16;
+            e.gpus = 1;
+            e.memory_mb = 32768;
+            // First 4 jobs are cold (0.35 <= knee/2); last 4 jobs are hot HBM (0.75)
+            e.profile_vec = (i <= 4)
+                                ? ResourceVec{0.35f, 0.30f, 0.35f, 0.35f, 0.20f}
+                                : ResourceVec{0.40f, 0.40f, 0.60f, 0.75f, 0.35f};
+            batch.push_back(e);
+        }
+        SimConfig sc;
+        sc.num_nodes = 4;
+        TraceSimulator sim(sc);
+        SimSummary ex = sim.run(batch, AegisMetaPolicy::EXCLUSIVE);
+        SimSummary nc = sim.run(batch, AegisMetaPolicy::NAIVE_CONCURRENT);
+        SimSummary ma = sim.run(batch, AegisMetaPolicy::MOCC_AEGIS);
+        AEGIS_CHECK(ex.completed_jobs == 8);
+        AEGIS_CHECK(nc.completed_jobs == 8);
+        AEGIS_CHECK(ma.completed_jobs == 8);
+        AEGIS_CHECK(ma.total_joules < ex.total_joules);
+        AEGIS_CHECK(ma.mean_edp < nc.mean_edp);
     }
 
     return 0;
