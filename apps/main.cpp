@@ -7,7 +7,7 @@
 #include "aegis/runtime/experiment_csv_logger.h"
 #include "aegis/runtime/telemetry_collector.h"
 #include "aegis/runtime/trace_simulator.h"
-#include "aegis/scheduling/mocc_engine.h"
+#include "aegis/scheduling/effinciomer_engine.h"
 #include "aegis/adapter/local_cluster_adapter.h"
 #include "aegis/adapter/slurm_adapter.h"
 #include "aegis/adapter/trace_replay_adapter.h"
@@ -25,7 +25,7 @@ AegisMetaPolicy parse_meta_policy(const std::string& val) {
     if (val == "exclusive")        return AegisMetaPolicy::EXCLUSIVE;
     if (val == "naive_concurrent") return AegisMetaPolicy::NAIVE_CONCURRENT;
     if (val == "omecs_static")     return AegisMetaPolicy::OMECS_STATIC;
-    return AegisMetaPolicy::MOCC_AEGIS;
+    return AegisMetaPolicy::EFFINCIOMER;
 }
 
 SchedulingPolicy to_scheduling_policy(AegisMetaPolicy p) {
@@ -33,7 +33,7 @@ SchedulingPolicy to_scheduling_policy(AegisMetaPolicy p) {
         case AegisMetaPolicy::EXCLUSIVE:        return SchedulingPolicy::LEAST_LOADED;
         case AegisMetaPolicy::NAIVE_CONCURRENT: return SchedulingPolicy::FIRST_FIT;
         case AegisMetaPolicy::OMECS_STATIC:     return SchedulingPolicy::BEST_FIT;
-        case AegisMetaPolicy::MOCC_AEGIS:       return SchedulingPolicy::ENERGY_EFFICIENT;
+        case AegisMetaPolicy::EFFINCIOMER:      return SchedulingPolicy::ENERGY_EFFICIENT;
     }
     return SchedulingPolicy::ENERGY_EFFICIENT;
 }
@@ -44,12 +44,12 @@ int run_ablation_loop(ClusterEngine& engine,
                       const std::string& csv_path,
                       std::size_t hpx_threads) {
     std::cout << "=========================================================\n";
-    std::cout << "  Aegis Scheduler (HPX + MOCC) | Policy: "
+    std::cout << "  Aegis Scheduler (HPX + Effinciomer) | Policy: "
               << to_string(meta_policy) << "\n";
     std::cout << "=========================================================\n";
     std::cout << "HPX Worker OS Threads: " << hpx_threads << "\n\n";
 
-    MoccEngine mocc(meta_policy);
+    EffinciomerEngine effinciomer(meta_policy);
     TelemetryCollector collector;
     LocalClusterAdapter adapter(engine);
     TraceReplayAdapter trace_adapter(engine);
@@ -82,9 +82,10 @@ int run_ablation_loop(ClusterEngine& engine,
         }).get();
 
         for (const auto& node : engine.get_nodes()) {
-            auto cevs = mocc.update_node_telemetry(node->get_id(), sample.load);
+            auto cevs = effinciomer.update_node_telemetry(node->get_id(), sample.load);
             for (const auto& ce : cevs) {
-                std::cout << "  [MOCC Node " << ce.node_id << "] " << ce.message << "\n";
+                std::cout << "  [Effinciomer Node " << ce.node_id << "] "
+                          << ce.message << "\n";
                 if (ce.backoff_triggered) {
                     adapter.apply_actuation(ce.node_id, 200.0f, 0.5f);
                 }
@@ -96,7 +97,8 @@ int run_ablation_loop(ClusterEngine& engine,
         }).get();
 
         for (const auto& alloc : launched) {
-            DispatchMode dm = mocc.decide_dispatch_mode(alloc.node->get_id(), sample.load);
+            DispatchMode dm = effinciomer.decide_dispatch_mode(alloc.node->get_id(),
+                                                                 sample.load);
             adapter.dispatch(alloc.job->get_id(), alloc.node->get_id(), dm);
             std::cout << "  -> Launched [Job " << alloc.job->get_id() << "] on ["
                       << alloc.node->get_name() << "] Mode: " << to_string(dm)
@@ -110,7 +112,7 @@ int run_ablation_loop(ClusterEngine& engine,
 
         for (const auto& ev : events) {
             std::cout << "  " << ev.to_string_summary() << "\n";
-            job_switches[ev.job_id] = mocc.get_node_state(ev.node_id).mode_switches;
+            job_switches[ev.job_id] = effinciomer.get_node_state(ev.node_id).mode_switches;
         }
     }
 
@@ -174,7 +176,7 @@ int run_slurm_loop(AegisMetaPolicy meta_policy,
               << " | Partition: " << partition << "\n\n";
 
     SlurmAdapter slurm(dry_run, partition);
-    MoccEngine mocc(meta_policy);
+    EffinciomerEngine effinciomer(meta_policy);
     TelemetryCollector collector;
     ExperimentCsvLogger csv(csv_path.empty() ? "aegis_slurm.csv" : csv_path);
 
@@ -182,15 +184,15 @@ int run_slurm_loop(AegisMetaPolicy meta_policy,
         return collector.sample();
     }).get();
 
-    auto cevs = mocc.update_node_telemetry(1, sample.load);
+    auto cevs = effinciomer.update_node_telemetry(1, sample.load);
     for (const auto& ce : cevs) {
-        std::cout << "  [MOCC Node " << ce.node_id << "] " << ce.message << "\n";
+        std::cout << "  [Effinciomer Node " << ce.node_id << "] " << ce.message << "\n";
         if (ce.backoff_triggered) {
             slurm.apply_actuation(ce.node_id, 200.0, 50);
         }
     }
 
-    DispatchMode dm = mocc.decide_dispatch_mode(1, sample.load);
+    DispatchMode dm = effinciomer.decide_dispatch_mode(1, sample.load);
     int job_id = slurm.submit("aegis", "/bin/sleep", {"1"}, 2, 2048, 1, 10, 60000);
     slurm.dispatch(job_id, 1, dm);
     slurm.poll();
@@ -201,7 +203,7 @@ int run_slurm_loop(AegisMetaPolicy meta_policy,
     csv.log_row(ExperimentRow{
         job_id, meta_policy, 0.0, 0.0,
         sample.host_power_watts + sample.gpu_power_watts, 0.0, 0.0,
-        mocc.get_node_state(1).mode_switches
+        effinciomer.get_node_state(1).mode_switches
     });
     csv.flush();
     return 0;
@@ -211,7 +213,7 @@ int run_slurm_loop(AegisMetaPolicy meta_policy,
 
 int main(int argc, char* argv[]) {
     std::size_t hpx_threads = hpx::get_num_worker_threads();
-    AegisMetaPolicy meta_policy = AegisMetaPolicy::MOCC_AEGIS;
+    AegisMetaPolicy meta_policy = AegisMetaPolicy::EFFINCIOMER;
     std::string mode = "--cli";
     int sim_nodes = 16;
     std::string adapter_type = "local";
@@ -290,7 +292,7 @@ int main(int argc, char* argv[]) {
     }
 
     std::cout << "Usage: Aegis_Scheduler [cli | tui | demo | sim | topo | nodes | exec] "
-              << "[--policy=exclusive|naive_concurrent|omecs_static|mocc_aegis] "
+              << "[--policy=exclusive|naive_concurrent|omecs_static|effinciomer] "
               << "[--adapter=local|slurm] [--slurm-dry-run] [--partition=<name>] "
               << "[--sim-nodes=<N>] [--trace=<file>] [--csv=<out.csv>]\n";
     return 1;

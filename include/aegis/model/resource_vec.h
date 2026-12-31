@@ -5,7 +5,7 @@
 #include <string>
 
 /**
- * @brief Hardware contention domains tracked by Aegis 5D telemetry and MOCC.
+ * @brief Hardware contention domains tracked by Aegis 5D telemetry and Effinciomer.
  */
 enum class ResourceDomain : std::size_t {
     CPU  = 0,

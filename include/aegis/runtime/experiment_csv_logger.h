@@ -1,6 +1,6 @@
 #pragma once
 
-#include "aegis/scheduling/mocc_engine.h"
+#include "aegis/scheduling/effinciomer_engine.h"
 #include <cstdint>
 #include <fstream>
 #include <string>
@@ -10,7 +10,7 @@
  */
 struct ExperimentRow {
     int job_id = 0;
-    AegisMetaPolicy policy = AegisMetaPolicy::MOCC_AEGIS;
+    AegisMetaPolicy policy = AegisMetaPolicy::EFFINCIOMER;
     double queue_wait_s = 0.0;
     double runtime_s = 0.0;
     double avg_watts = 0.0;

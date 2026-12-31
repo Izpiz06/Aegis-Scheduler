@@ -286,7 +286,7 @@ Eliminates 16 flat `include_directories` paths in CMake, prevents header-name co
 
 **Decision**
 
-Added `ResourceVec` (CPU, DDR, SM, HBM, PCIe), a read-only `TelemetryCollector` (`/proc/stat`, `/proc/meminfo`, `powercap/intel-rapl`, optional runtime `dlopen` NVML), `MoccEngine` per-node decaying 5D contention temperatures with graduated 3-tick backoff, and `ExperimentCsvLogger` across all 4 ablation policies (`exclusive`, `naive_concurrent`, `omecs_static`, `mocc_aegis`).
+Added `ResourceVec` (CPU, DDR, SM, HBM, PCIe), a read-only `TelemetryCollector` (`/proc/stat`, `/proc/meminfo`, `powercap/intel-rapl`, optional runtime `dlopen` NVML), **Effinciomer** (`EffinciomerEngine`, a MOCC-inspired algorithm using per-node decaying 5D contention temperatures with graduated 3-tick backoff), and `ExperimentCsvLogger` across all 4 ablation policies (`exclusive`, `naive_concurrent`, `omecs_static`, `effinciomer`).
 
 **Reason**
 

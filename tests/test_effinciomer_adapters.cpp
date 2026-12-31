@@ -3,7 +3,7 @@
 #include "aegis/runtime/experiment_csv_logger.h"
 #include "aegis/runtime/telemetry_collector.h"
 #include "aegis/runtime/trace_simulator.h"
-#include "aegis/scheduling/mocc_engine.h"
+#include "aegis/scheduling/effinciomer_engine.h"
 #include "test_common.h"
 #include <cstdio>
 #include <fstream>
@@ -26,40 +26,40 @@ int main() {
         (void)s1;
     }
 
-    // 2. MoccEngine temperature loop + 3-tick backoff + cooling recovery
+    // 2. Effinciomer temperature loop + 3-tick backoff + cooling recovery
     {
-        MoccEngine mocc(AegisMetaPolicy::MOCC_AEGIS);
+        EffinciomerEngine engine(AegisMetaPolicy::EFFINCIOMER);
         ResourceVec hot_hbm{0.3f, 0.2f, 0.4f, 0.90f, 0.1f};
         ResourceVec cool{0.1f, 0.1f, 0.1f, 0.10f, 0.0f};
 
-        AEGIS_CHECK(mocc.decide_dispatch_mode(1, cool) == DispatchMode::OPTIMISTIC);
+        AEGIS_CHECK(engine.decide_dispatch_mode(1, cool) == DispatchMode::OPTIMISTIC);
 
         // Warm up past H=0.70 and hold 3 consecutive hot ticks -> PESSIMISTIC + backoff
         for (int i = 0; i < 4; ++i) {
-            mocc.update_node_telemetry(1, hot_hbm);
+            engine.update_node_telemetry(1, hot_hbm);
         }
-        auto evs = mocc.update_node_telemetry(1, hot_hbm);
-        AEGIS_CHECK(mocc.get_node_state(1).mode == DispatchMode::PESSIMISTIC);
-        AEGIS_CHECK(mocc.is_node_backed_off(1));
-        AEGIS_CHECK(mocc.get_node_state(1).mode_switches == 1);
+        auto evs = engine.update_node_telemetry(1, hot_hbm);
+        AEGIS_CHECK(engine.get_node_state(1).mode == DispatchMode::PESSIMISTIC);
+        AEGIS_CHECK(engine.is_node_backed_off(1));
+        AEGIS_CHECK(engine.get_node_state(1).mode_switches == 1);
         AEGIS_CHECK(!evs.empty());
 
         // Cool down until exponential decay clears backoff and restores OPTIMISTIC
         for (int i = 0; i < 6; ++i) {
-            mocc.update_node_telemetry(1, cool);
+            engine.update_node_telemetry(1, cool);
         }
-        AEGIS_CHECK(!mocc.is_node_backed_off(1));
-        AEGIS_CHECK(mocc.get_node_state(1).mode == DispatchMode::OPTIMISTIC);
-        AEGIS_CHECK(mocc.get_node_state(1).mode_switches == 2);
+        AEGIS_CHECK(!engine.is_node_backed_off(1));
+        AEGIS_CHECK(engine.get_node_state(1).mode == DispatchMode::OPTIMISTIC);
+        AEGIS_CHECK(engine.get_node_state(1).mode_switches == 2);
 
         // Verify all 4 ablation policy modes
-        mocc.set_policy(AegisMetaPolicy::EXCLUSIVE);
-        AEGIS_CHECK(mocc.decide_dispatch_mode(1, cool) == DispatchMode::PESSIMISTIC);
-        mocc.set_policy(AegisMetaPolicy::NAIVE_CONCURRENT);
-        AEGIS_CHECK(mocc.decide_dispatch_mode(1, hot_hbm) == DispatchMode::OPTIMISTIC);
-        mocc.set_policy(AegisMetaPolicy::OMECS_STATIC);
-        AEGIS_CHECK(mocc.decide_dispatch_mode(1, hot_hbm) == DispatchMode::PESSIMISTIC);
-        AEGIS_CHECK(mocc.decide_dispatch_mode(1, cool) == DispatchMode::OPTIMISTIC);
+        engine.set_policy(AegisMetaPolicy::EXCLUSIVE);
+        AEGIS_CHECK(engine.decide_dispatch_mode(1, cool) == DispatchMode::PESSIMISTIC);
+        engine.set_policy(AegisMetaPolicy::NAIVE_CONCURRENT);
+        AEGIS_CHECK(engine.decide_dispatch_mode(1, hot_hbm) == DispatchMode::OPTIMISTIC);
+        engine.set_policy(AegisMetaPolicy::OMECS_STATIC);
+        AEGIS_CHECK(engine.decide_dispatch_mode(1, hot_hbm) == DispatchMode::PESSIMISTIC);
+        AEGIS_CHECK(engine.decide_dispatch_mode(1, cool) == DispatchMode::OPTIMISTIC);
     }
 
     // 3. TraceReplayAdapter CSV + SWF ingestion
@@ -97,7 +97,7 @@ int main() {
         {
             ExperimentCsvLogger logger(out_csv);
             AEGIS_CHECK(logger.is_open());
-            logger.log_row(ExperimentRow{1, AegisMetaPolicy::MOCC_AEGIS, 0.1, 1.2, 180.0, 216.0, 259.2, 2});
+            logger.log_row(ExperimentRow{1, AegisMetaPolicy::EFFINCIOMER, 0.1, 1.2, 180.0, 216.0, 259.2, 2});
             logger.flush();
         }
         std::ifstream in(out_csv);
@@ -105,7 +105,7 @@ int main() {
         std::getline(in, header);
         std::getline(in, row);
         AEGIS_CHECK(header == "job_id,policy,queue_wait_s,runtime_s,avg_watts,total_joules,edp,mode_switches");
-        AEGIS_CHECK(row.find("1,mocc_aegis,") == 0);
+        AEGIS_CHECK(row.find("1,effinciomer,") == 0);
         std::remove(out_csv.c_str());
     }
 
@@ -131,7 +131,7 @@ int main() {
         TraceSimulator sim(sc);
         SimSummary ex = sim.run(batch, AegisMetaPolicy::EXCLUSIVE);
         SimSummary nc = sim.run(batch, AegisMetaPolicy::NAIVE_CONCURRENT);
-        SimSummary ma = sim.run(batch, AegisMetaPolicy::MOCC_AEGIS);
+        SimSummary ma = sim.run(batch, AegisMetaPolicy::EFFINCIOMER);
         AEGIS_CHECK(ex.completed_jobs == 8);
         AEGIS_CHECK(nc.completed_jobs == 8);
         AEGIS_CHECK(ma.completed_jobs == 8);

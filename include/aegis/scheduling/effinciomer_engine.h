@@ -26,7 +26,7 @@ enum class AegisMetaPolicy {
     EXCLUSIVE,        // Pure pessimistic baseline
     NAIVE_CONCURRENT, // Pure optimistic blind co-location
     OMECS_STATIC,     // Static 5D vector co-location (no temperature feedback)
-    MOCC_AEGIS        // Full temperature-driven hybrid optimism + backoff
+    EFFINCIOMER       // Effinciomer: temperature-driven hybrid optimism + backoff
 };
 
 inline std::string to_string(AegisMetaPolicy p) {
@@ -34,15 +34,15 @@ inline std::string to_string(AegisMetaPolicy p) {
         case AegisMetaPolicy::EXCLUSIVE:        return "exclusive";
         case AegisMetaPolicy::NAIVE_CONCURRENT: return "naive_concurrent";
         case AegisMetaPolicy::OMECS_STATIC:     return "omecs_static";
-        case AegisMetaPolicy::MOCC_AEGIS:       return "mocc_aegis";
+        case AegisMetaPolicy::EFFINCIOMER:      return "effinciomer";
     }
-    return "mocc_aegis";
+    return "effinciomer";
 }
 
 /**
- * @brief Configuration thresholds for the MOCC-inspired temperature loop.
+ * @brief Configuration thresholds for the Effinciomer contention temperature loop.
  */
-struct MoccConfig {
+struct EffinciomerConfig {
     float saturation_knee = 0.80f;
     float heat_step = 0.30f;
     float decay = 0.75f;
@@ -77,18 +77,18 @@ struct ContentionEvent {
 };
 
 /**
- * @brief MOCC-inspired 5D contention temperature engine and backoff controller.
+ * @brief Effinciomer 5D contention temperature engine and backoff controller.
  */
-class MoccEngine {
+class EffinciomerEngine {
 private:
     AegisMetaPolicy policy_;
-    MoccConfig cfg_;
+    EffinciomerConfig cfg_;
     std::unordered_map<int, NodeContentionState> node_states_;
     std::vector<ContentionEvent> event_history_;
 
 public:
-    explicit MoccEngine(AegisMetaPolicy policy = AegisMetaPolicy::MOCC_AEGIS,
-                        MoccConfig cfg = MoccConfig{});
+    explicit EffinciomerEngine(AegisMetaPolicy policy = AegisMetaPolicy::EFFINCIOMER,
+                               EffinciomerConfig cfg = EffinciomerConfig{});
 
     void set_policy(AegisMetaPolicy policy);
     AegisMetaPolicy get_policy() const;

@@ -63,8 +63,8 @@ RecoveryManager (Automated Retry with Wall-Clock Bump / HELD Quarantine)
 | **Online Workload Profiling** | Per-executable Exponential Moving Average (EMA) and peak runtime tracking to proactively adjust underestimated time limits before dispatch. |
 | **State Persistence** | `StateStore` persists and restores `WorkloadProfiler` telemetry and queued/held `Job` records across restarts. |
 | **Meta-Scheduler Adapters** | Pluggable `SchedulerAdapter` (`poll`, `dispatch`, `apply_actuation`), `TraceReplayAdapter` (SWF/CSV), and `SlurmAdapter` (`sbatch`/`squeue`/`scontrol`). |
-| **5D Telemetry & MOCC Engine** | Read-only 5D `ResourceVec` (`cpu`, `ddr`, `sm`, `hbm`, `pcie`) via `/proc`, `sysfs powercap/intel-rapl`, and optional NVML (`dlopen`), driving `MoccEngine` `OPTIMISTIC`/`PESSIMISTIC` switching and 3-tick self-healing backoff. |
-| **Ablation CSV Logging** | `ExperimentCsvLogger` writes per-job `job_id,policy,queue_wait_s,runtime_s,avg_watts,total_joules,edp,mode_switches` across `exclusive`, `naive_concurrent`, `omecs_static`, and `mocc_aegis`. |
+| **5D Telemetry & Effinciomer** | Read-only 5D `ResourceVec` (`cpu`, `ddr`, `sm`, `hbm`, `pcie`) via `/proc`, `sysfs powercap/intel-rapl`, and optional NVML (`dlopen`), driving **Effinciomer** (`EffinciomerEngine`, a MOCC-inspired algorithm) `OPTIMISTIC`/`PESSIMISTIC` switching and 3-tick self-healing backoff. |
+| **Ablation CSV Logging** | `ExperimentCsvLogger` writes per-job `job_id,policy,queue_wait_s,runtime_s,avg_watts,total_joules,edp,mode_switches` across `exclusive`, `naive_concurrent`, `omecs_static`, and `effinciomer`. |
 | **Operator Interfaces** | One-shot manual CLI (`exec`, `topo`, `nodes`), interactive REPL (`cli` with `save`/`load`/`inspect`/`stats`), and live `ncursesw` dashboard (`tui`). |
 
 ---
@@ -78,7 +78,7 @@ Aegis-Scheduler/
 │   └── banner.png
 ├── include/aegis/              # Public C++20 headers (<aegis/...>)
 │   ├── model/                  # Job, JobState, Resource, ResourceVec, Node, NodeState, FailureInfo
-│   ├── scheduling/             # JobQueue, Scheduler, WorkloadProfiler, MoccEngine
+│   ├── scheduling/             # JobQueue, Scheduler, WorkloadProfiler, EffinciomerEngine
 │   ├── runtime/                # Executor, JobMonitor, FailureDetector, RecoveryManager, HwlocTopology, StateStore, ClusterEngine, TelemetryCollector, ExperimentCsvLogger
 │   ├── adapter/                # SchedulerAdapter, LocalClusterAdapter, TraceReplayAdapter, SlurmAdapter
 │   └── ui/                     # AegisCLI & AegisTUI headers
@@ -145,9 +145,10 @@ doxygen Doxyfile
 ./build/Aegis_Scheduler nodes
 
 # Run automated HPX end-to-end demonstration, trace ablation, or Slurm meta-scheduler mode
-./build/Aegis_Scheduler demo --policy=mocc_aegis --csv=aegis_ablation.csv
+./build/Aegis_Scheduler demo --policy=effinciomer --csv=aegis_ablation.csv
 ./build/Aegis_Scheduler demo --policy=exclusive --trace=workload.swf --csv=exclusive.csv
-./build/Aegis_Scheduler demo --adapter=slurm --slurm-dry-run --policy=mocc_aegis
+./build/Aegis_Scheduler demo --adapter=slurm --slurm-dry-run --policy=effinciomer
+./build/Aegis_Scheduler sim --policy=effinciomer --sim-nodes=64 --trace=workload.csv
 ```
 
 ---

@@ -1,4 +1,4 @@
-#include "aegis/scheduling/mocc_engine.h"
+#include "aegis/scheduling/effinciomer_engine.h"
 #include <algorithm>
 #include <sstream>
 
@@ -10,19 +10,19 @@ float NodeContentionState::max_temp() const {
     return m;
 }
 
-MoccEngine::MoccEngine(AegisMetaPolicy policy, MoccConfig cfg)
+EffinciomerEngine::EffinciomerEngine(AegisMetaPolicy policy, EffinciomerConfig cfg)
     : policy_(policy),
       cfg_(cfg) {}
 
-void MoccEngine::set_policy(AegisMetaPolicy policy) {
+void EffinciomerEngine::set_policy(AegisMetaPolicy policy) {
     policy_ = policy;
 }
 
-AegisMetaPolicy MoccEngine::get_policy() const {
+AegisMetaPolicy EffinciomerEngine::get_policy() const {
     return policy_;
 }
 
-std::vector<ContentionEvent> MoccEngine::update_node_telemetry(int node_id,
+std::vector<ContentionEvent> EffinciomerEngine::update_node_telemetry(int node_id,
                                                                const ResourceVec& combined_load,
                                                                bool ipc_drop) {
     std::vector<ContentionEvent> emitted;
@@ -86,7 +86,7 @@ std::vector<ContentionEvent> MoccEngine::update_node_telemetry(int node_id,
     return emitted;
 }
 
-DispatchMode MoccEngine::decide_dispatch_mode(int node_id,
+DispatchMode EffinciomerEngine::decide_dispatch_mode(int node_id,
                                               const ResourceVec& combined_load) const {
     switch (policy_) {
         case AegisMetaPolicy::EXCLUSIVE:
@@ -97,7 +97,7 @@ DispatchMode MoccEngine::decide_dispatch_mode(int node_id,
             return (combined_load.max_component() >= cfg_.saturation_knee)
                        ? DispatchMode::PESSIMISTIC
                        : DispatchMode::OPTIMISTIC;
-        case AegisMetaPolicy::MOCC_AEGIS: {
+        case AegisMetaPolicy::EFFINCIOMER: {
             auto it = node_states_.find(node_id);
             if (it != node_states_.end() && it->second.mode == DispatchMode::PESSIMISTIC) {
                 return DispatchMode::PESSIMISTIC;
@@ -110,17 +110,17 @@ DispatchMode MoccEngine::decide_dispatch_mode(int node_id,
     return DispatchMode::OPTIMISTIC;
 }
 
-bool MoccEngine::is_node_backed_off(int node_id) const {
+bool EffinciomerEngine::is_node_backed_off(int node_id) const {
     auto it = node_states_.find(node_id);
     return it != node_states_.end() && it->second.backoff_active;
 }
 
-NodeContentionState MoccEngine::get_node_state(int node_id) const {
+NodeContentionState EffinciomerEngine::get_node_state(int node_id) const {
     auto it = node_states_.find(node_id);
     if (it != node_states_.end()) return it->second;
     return NodeContentionState{};
 }
 
-const std::vector<ContentionEvent>& MoccEngine::get_event_history() const {
+const std::vector<ContentionEvent>& EffinciomerEngine::get_event_history() const {
     return event_history_;
 }
