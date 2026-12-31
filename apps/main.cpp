@@ -6,6 +6,7 @@
 #include "aegis/runtime/cluster_engine.h"
 #include "aegis/runtime/experiment_csv_logger.h"
 #include "aegis/runtime/telemetry_collector.h"
+#include "aegis/runtime/trace_simulator.h"
 #include "aegis/scheduling/mocc_engine.h"
 #include "aegis/adapter/local_cluster_adapter.h"
 #include "aegis/adapter/slurm_adapter.h"
@@ -126,6 +127,39 @@ int run_ablation_loop(ClusterEngine& engine,
     return 0;
 }
 
+int run_sim_ablation(AegisMetaPolicy meta_policy,
+                     const std::string& trace_path,
+                     const std::string& csv_path,
+                     int num_nodes) {
+    if (trace_path.empty()) {
+        std::cerr << "Error: --sim requires --trace=<file.csv|file.swf>\n";
+        return 1;
+    }
+    ClusterEngine dummy;
+    TraceReplayAdapter loader(dummy);
+    bool ok = (trace_path.size() >= 4 && trace_path.substr(trace_path.size() - 4) == ".swf")
+                  ? loader.load_swf(trace_path)
+                  : loader.load_csv(trace_path);
+    if (!ok) {
+        std::cerr << "Failed to load trace: " << trace_path << "\n";
+        return 1;
+    }
+    SimConfig cfg;
+    if (num_nodes > 0) cfg.num_nodes = num_nodes;
+    TraceSimulator sim(cfg);
+    SimSummary s = sim.run(loader.get_entries(), meta_policy, csv_path);
+    std::cout << "policy=" << to_string(s.policy)
+              << " jobs=" << s.completed_jobs
+              << " makespan_s=" << s.makespan_s
+              << " total_joules=" << s.total_joules
+              << " avg_watts=" << s.avg_cluster_watts
+              << " mean_edp=" << s.mean_edp
+              << " mean_wait_s=" << s.mean_queue_wait_s
+              << " mode_switches=" << s.total_mode_switches
+              << " backoffs=" << s.total_backoffs << "\n";
+    return 0;
+}
+
 int run_slurm_loop(AegisMetaPolicy meta_policy,
                    bool dry_run,
                    const std::string& partition,
@@ -179,6 +213,7 @@ int main(int argc, char* argv[]) {
     std::size_t hpx_threads = hpx::get_num_worker_threads();
     AegisMetaPolicy meta_policy = AegisMetaPolicy::MOCC_AEGIS;
     std::string mode = "--cli";
+    int sim_nodes = 16;
     std::string adapter_type = "local";
     std::string partition = "gpu";
     bool slurm_dry_run = false;
@@ -193,6 +228,10 @@ int main(int argc, char* argv[]) {
             exec_args.push_back(arg);
         } else if (arg.rfind("--policy=", 0) == 0) {
             meta_policy = parse_meta_policy(arg.substr(9));
+        } else if (arg == "--sim" || arg == "sim") {
+            mode = "--sim";
+        } else if (arg.rfind("--sim-nodes=", 0) == 0) {
+            sim_nodes = std::stoi(arg.substr(12));
         } else if (arg.rfind("--adapter=", 0) == 0) {
             adapter_type = arg.substr(10);
         } else if (arg.rfind("--partition=", 0) == 0) {
@@ -201,7 +240,7 @@ int main(int argc, char* argv[]) {
             slurm_dry_run = true;
         } else if (arg.rfind("--trace=", 0) == 0) {
             trace_path = arg.substr(8);
-            mode = "--demo";
+            if (mode == "--cli") mode = "--demo";
         } else if (arg.rfind("--csv=", 0) == 0) {
             csv_path = arg.substr(6);
         } else if (arg == "--exec" || arg == "exec") {
@@ -235,6 +274,9 @@ int main(int argc, char* argv[]) {
     if (mode == "--exec") {
         return AegisCLI::run_oneshot_exec(engine, exec_args);
     }
+    if (mode == "--sim") {
+        return run_sim_ablation(meta_policy, trace_path, csv_path, sim_nodes);
+    }
     if (mode == "--demo" || mode == "demo") {
         return run_ablation_loop(engine, meta_policy, trace_path, csv_path, hpx_threads);
     }
@@ -247,9 +289,9 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
-    std::cout << "Usage: Aegis_Scheduler [cli | tui | demo | topo | nodes | exec] "
+    std::cout << "Usage: Aegis_Scheduler [cli | tui | demo | sim | topo | nodes | exec] "
               << "[--policy=exclusive|naive_concurrent|omecs_static|mocc_aegis] "
               << "[--adapter=local|slurm] [--slurm-dry-run] [--partition=<name>] "
-              << "[--trace=<file>] [--csv=<out.csv>]\n";
+              << "[--sim-nodes=<N>] [--trace=<file>] [--csv=<out.csv>]\n";
     return 1;
 }
