@@ -29,6 +29,8 @@ public:
                int max_retries = 0) override;
 
     std::vector<MonitoringEvent> poll() override;
+    bool dispatch(int job_id, int target_node_id, DispatchMode mode) override;
+    bool apply_actuation(int node_id, double power_cap_watts, int cpu_quota_pct) override;
     HardwareTopology get_topology() const override;
     PolicyConfig apply_policy(const PolicyConfig& requested) override;
     ClusterMetrics get_metrics() const override;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "aegis/runtime/cluster_engine.h"
+#include "aegis/scheduling/mocc_engine.h"
 #include <vector>
 #include <memory>
 #include <string>
@@ -58,6 +59,8 @@ public:
                        int max_retries = 0) = 0;
 
     virtual std::vector<MonitoringEvent> poll() = 0;
+    virtual bool dispatch(int job_id, int target_node_id, DispatchMode mode) = 0;
+    virtual bool apply_actuation(int node_id, double power_cap_watts, int cpu_quota_pct) = 0;
     virtual HardwareTopology get_topology() const = 0;
     virtual PolicyConfig apply_policy(const PolicyConfig& requested) = 0;
     virtual ClusterMetrics get_metrics() const = 0;

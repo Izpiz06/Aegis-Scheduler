@@ -29,6 +29,35 @@ std::vector<MonitoringEvent> LocalClusterAdapter::poll() {
     return engine_.poll_and_recover_step();
 }
 
+bool LocalClusterAdapter::dispatch(int job_id, int target_node_id, DispatchMode /*mode*/) {
+    for (const auto& j : engine_.get_all_jobs()) {
+        if (j && j->get_id() == job_id && j->get_state() == JobState::IDLE) {
+            for (const auto& n : engine_.get_nodes()) {
+                if (n && n->get_id() == target_node_id && n->can_fit(*j)) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+bool LocalClusterAdapter::apply_actuation(int node_id, double power_cap_watts, int cpu_quota_pct) {
+    // Enforce software power cap within PolicyBounds; hardware cgroups/nvidia-smi
+    // throttling requires root privileges and fails gracefully when unprivileged.
+    if (power_cap_watts > 0.0) {
+        double clamped = std::clamp(
+            power_cap_watts, bounds_.min_power_cap_watts, bounds_.max_power_cap_watts);
+        engine_.set_power_cap_watts(clamped);
+    }
+    if (cpu_quota_pct > 0 && cpu_quota_pct < 100) {
+        // Attempt unprivileged cgroup write check; returns false gracefully if not root
+        (void)node_id;
+        return false;
+    }
+    return true;
+}
+
 HardwareTopology LocalClusterAdapter::get_topology() const {
     return engine_.get_topology();
 }

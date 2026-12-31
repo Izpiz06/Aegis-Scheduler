@@ -49,6 +49,7 @@ add_library(aegis_core STATIC
         src/scheduling/job_queue.cpp
         src/scheduling/scheduler.cpp
         src/scheduling/workload_profiler.cpp
+        src/scheduling/mocc_engine.cpp
         src/runtime/executor.cpp
         src/runtime/job_monitor.cpp
         src/runtime/failure_detector.cpp
@@ -56,14 +57,18 @@ add_library(aegis_core STATIC
         src/runtime/hwloc_topology.cpp
         src/runtime/state_store.cpp
         src/runtime/cluster_engine.cpp
-        src/adapter/local_cluster_adapter.cpp)
+        src/runtime/telemetry_collector.cpp
+        src/runtime/experiment_csv_logger.cpp
+        src/adapter/local_cluster_adapter.cpp
+        src/adapter/trace_replay_adapter.cpp
+        src/adapter/slurm_adapter.cpp)
 
 target_include_directories(aegis_core PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
         ${HWLOC_INCLUDE_DIRS})
 
-target_link_libraries(aegis_core PUBLIC ${HWLOC_LIBRARIES})
+target_link_libraries(aegis_core PUBLIC ${HWLOC_LIBRARIES} ${CMAKE_DL_LIBS})
 
 add_library(aegis_ui STATIC
         src/ui/aegis_cli.cpp
@@ -112,7 +117,8 @@ set(AEGIS_TEST_TARGETS
         test_fault_injection
         test_cli
         test_moldable_dual_limits
-        test_energy_benchmarks)
+        test_energy_benchmarks
+        test_mocc_adapters)
 
 foreach(TEST_NAME ${AEGIS_TEST_TARGETS})
     add_executable(${TEST_NAME} tests/${TEST_NAME}.cpp)
