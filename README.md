@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/TUI-ncursesw-10B981?style=flat-square" alt="ncursesw" />
   <img src="https://img.shields.io/badge/Tests-CTest%2013%2F13-22C55E?style=flat-square" alt="CTest 13/13" />
   <a href="https://izpiz06.github.io/Aegis-Scheduler/index.html"><img src="https://img.shields.io/badge/Docs-Doxygen%20Pages-0EA5E9?style=flat-square" alt="Doxygen Docs" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue?style=flat-square" alt="Apache 2.0 License" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" /></a>
 </p>
 
 ---
